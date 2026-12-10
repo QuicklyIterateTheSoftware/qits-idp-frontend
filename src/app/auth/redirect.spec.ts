@@ -29,7 +29,7 @@ describe('safeRedirect', () => {
     expect(safeRedirect('javascript:alert(1)')).toBe('/');
   });
 
-  it('refuses a relative path, because only the edge writes this parameter', () => {
+  it('refuses a relative path, because only an absolute path is a valid target', () => {
     expect(safeRedirect('idp/clients')).toBe('/');
   });
 

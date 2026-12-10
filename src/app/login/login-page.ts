@@ -28,8 +28,9 @@ type Pending = 'passkey' | 'password' | null;
  * explanation. `window.isSecureContext` is checked instead and the passkey button is not drawn,
  * with one plain sentence saying why. Automated tests take the same door for their own reason.
  *
- * **Success leaves the application entirely.** The edge sends `return_host` and `return_path` when
- * it turns an anonymous navigation away. The IdP, not this public SPA, validates that host against
+ * **Success leaves the application entirely.** The gate of the service the person was aiming at
+ * (`qits-ingress-core`) sends `return_host` and `return_path` when it turns an anonymous navigation
+ * away. The IdP, not this public SPA, validates that host against
  * its configured browser-host allow-list and returns the complete location. A router hop cannot go
  * there, so this is a full document navigation. A login with no return target at all — a typed
  * address, a password manager's saved login URL — asks the same endpoint and gets the

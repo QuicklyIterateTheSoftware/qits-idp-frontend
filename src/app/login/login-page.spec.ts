@@ -294,7 +294,7 @@ describe('LoginPage', () => {
       await landing();
     });
 
-    it('honours a same-origin redirect from the edge', async () => {
+    it('honours a same-origin redirect', async () => {
       await open('/login?redirect=%2Fidp%2Fclients');
       await type('input[autocomplete="username webauthn"]', 'alice');
       await type('input[type="password"]', 'hunter2');

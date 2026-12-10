@@ -26,7 +26,7 @@ export interface AuthBrowser {
   readonly credentials: CredentialsContainer | null;
   /** `window.isSecureContext` — false on the raw-IP route, where passkeys do not exist. */
   readonly secureContext: boolean;
-  /** A full navigation, not a router hop: the destination is another SPA behind the edge. */
+  /** A full navigation, not a router hop: the destination is another SPA. */
   assign(url: string): void;
   /**
    * Put text on the clipboard, resolving false when this context has no clipboard to write to.

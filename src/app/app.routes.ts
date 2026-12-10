@@ -16,9 +16,8 @@ import { NotFound } from './not-found/not-found';
  * **Every page loads lazily.** A visitor at `/idp/login` does not pay for the admin pages, and an
  * operator on `/idp/devices` does not download a sign-in form.
  *
- * **The `'' → clients` redirect stays.** The edge sends an anonymous navigation to
- * `/idp/login?redirect=…` before this table is read, so a guard here would be a weaker copy of
- * that decision.
+ * **The `'' → clients` redirect is provisional.** No edge sits in front of this SPA any more, so
+ * nothing sends an anonymous navigation to `/idp/login` before this table is read (README).
  */
 export const routes: Routes = [
   {

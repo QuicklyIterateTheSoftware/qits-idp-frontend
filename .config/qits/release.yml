@@ -1,10 +1,8 @@
 # How this repository releases: the `spa-frontend` archetype's QA slot (`release-request:`, from
 # `.config/qits/release-archetypes/spa-frontend.yml` in qits-ci) — install, lint, test, build.
 #
-# NO CONTRACTS (qits-2481). The pacts here were the calls @qits/ui-components made for this SPA,
-# and the only one was the platform navigation's `/main-navigation` to qits-edge-service. No page
-# draws that navigation any more, so `src/app/ui-components.pact.spec.ts` records no call and
-# `pacts/` is empty. The last published qits-idp-frontend-pacts-qits-edge-service stays where it is.
+# NO CONTRACTS (qits-2481). The pacts here are the calls @qits/ui-components makes for this SPA,
+# and it makes none: `src/app/ui-components.pact.spec.ts` records no call and `pacts/` is empty.
 #
 # The SPA ships no image and is no deployable of its own: qits-idp-service carries it as its Quinoa
 # `webui` submodule and serves it from the `qits-idp` application.

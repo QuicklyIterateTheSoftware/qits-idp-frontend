@@ -3,8 +3,7 @@ import { InjectionToken } from '@angular/core';
 /**
  * The origin every request in this app is built on, and it is empty on purpose.
  *
- * The SPA is served at `/idp/` by qits-platform-idp itself, behind the same edge that serves
- * `/idp/api/…` — so a same-origin absolute path is not a shortcut, it is the whole reason the
+ * The SPA is served at `/idp/` by qits-idp itself, on the same origin as `/idp/api/…` — so a same-origin absolute path is not a shortcut, it is the whole reason the
  * browser's cookies reach the service. That matters more here than in any sibling explorer: the
  * WebAuthn ceremony spans two calls and the challenge is carried between them in a
  * `_quarkus_webauthn_challenge` cookie the page never sees. A configured base URL would move these

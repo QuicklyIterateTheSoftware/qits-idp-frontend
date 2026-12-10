@@ -45,9 +45,8 @@ own Basic pair, and there is no listing across owners.
 
 **Bare `/idp/` redirects to `/idp/clients`, and that line is still provisional.** The front door
 should land on whatever the visitor is — a sign-in form when nobody is, an administrative home when
-someone is. The question can be asked now that sessions exist; what cannot be asked yet is whether
-the answer is this SPA's to give, since the edge is what turns an anonymous navigation into a
-`/idp/login?redirect=…` and it does that before this route table is ever consulted.
+someone is. No edge sits in front of this SPA any more, so nothing sends an anonymous navigation to
+`/idp/login` before this route table is read: the answer is now this SPA's to give.
 
 Note what is _not_ under this SPA even though it shares the segment: this service's protocol surface
 sits at `/idp/token`, `/idp/jwks` and `/idp/.well-known/openid-configuration`, beside these pages

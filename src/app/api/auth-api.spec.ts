@@ -6,9 +6,9 @@ import type { AuthSession } from './dto';
 
 /**
  * Four paths, and every body they can carry. The paths are asserted because they are the one thing
- * about these calls the compiler cannot check and the edge's anonymous carve-out depends on:
- * everything under `/idp/` is let through unauthenticated, and a call that drifted out of that
- * prefix would 401 in production and pass every test that only mocked the service.
+ * about these calls the compiler cannot check: they are the paths under `/idp/` a person
+ * calls before signing in, and a call that drifted out of that prefix would fail in production and pass every test
+ * that only mocked the service.
  */
 describe('AuthApi', () => {
   let api: AuthApi;
