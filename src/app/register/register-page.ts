@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { QitsButton } from '@qits/ui-components';
+import { Button } from '../ui/button';
 import { AuthApi } from '../api/auth-api';
 import { AUTH_BROWSER } from '../auth/browser';
 import { authFailure } from '../auth/failure';
@@ -55,7 +55,7 @@ type Pending = 'passkey' | 'generated' | null;
 @Component({
   selector: 'app-register-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [QitsButton, RouterLink],
+  imports: [Button, RouterLink],
   styleUrls: ['../ui/auth.css'],
   styles: `
     /* The generated password is the page, once it exists. Monospaced and selectable for the same
@@ -100,7 +100,7 @@ type Pending = 'passkey' | 'generated' | null;
         <p class="password" data-testid="generated-password">{{ generated }}</p>
 
         <div class="actions">
-          <qits-button variant="secondary" (pressed)="copy()">Copy the password</qits-button>
+          <app-button variant="secondary" (pressed)="copy()">Copy the password</app-button>
         </div>
 
         @if (copied()) {
@@ -113,7 +113,7 @@ type Pending = 'passkey' | 'generated' | null;
         </p>
 
         <div class="actions">
-          <qits-button variant="primary" (pressed)="continue()">Continue</qits-button>
+          <app-button variant="primary" (pressed)="continue()">Continue</app-button>
         </div>
       } @else {
         <h1>Create an account</h1>
@@ -152,14 +152,14 @@ type Pending = 'passkey' | 'generated' | null;
 
           @if (passkeys) {
             <div class="actions">
-              <qits-button
+              <app-button
                 variant="primary"
                 [disabled]="!ready() || pending() !== null"
                 [busy]="pending() === 'passkey'"
                 (pressed)="withPasskey()"
               >
                 Register with a passkey
-              </qits-button>
+              </app-button>
             </div>
             <p class="hint">
               Your authenticator keeps the key and this platform keeps only its public half. There is
@@ -178,14 +178,14 @@ type Pending = 'passkey' | 'generated' | null;
               for you and show it once.
             </p>
             <div class="actions">
-              <qits-button
+              <app-button
                 [variant]="passkeys ? 'secondary' : 'primary'"
                 [disabled]="!ready() || pending() !== null"
                 [busy]="pending() === 'generated'"
                 (pressed)="withoutPasskey()"
               >
                 Register without a passkey
-              </qits-button>
+              </app-button>
             </div>
           </div>
         </form>

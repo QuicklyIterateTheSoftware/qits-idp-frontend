@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { QitsButton } from '@qits/ui-components';
+import { Button } from '../ui/button';
 import { AUTH_BROWSER } from '../auth/browser';
 
 /**
@@ -39,7 +39,7 @@ import { AUTH_BROWSER } from '../auth/browser';
 @Component({
   selector: 'app-cli-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [QitsButton],
+  imports: [Button],
   styleUrls: ['../ui/auth.css'],
   styles: `
     /* The code is the page. Monospaced because it is typed-or-pasted text and the difference
@@ -74,7 +74,7 @@ import { AUTH_BROWSER } from '../auth/browser';
         <p class="code" data-testid="code">{{ code() }}</p>
 
         <div class="actions">
-          <qits-button variant="primary" (pressed)="copy()">Copy the code</qits-button>
+          <app-button variant="primary" (pressed)="copy()">Copy the code</app-button>
         </div>
 
         @if (copied()) {

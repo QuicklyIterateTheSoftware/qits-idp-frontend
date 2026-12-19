@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { QitsBadge, QitsButton } from '@qits/ui-components';
+import { Badge } from '../ui/badge';
+import { Button } from '../ui/button';
 import { AuthApi } from '../api/auth-api';
 import { DevicesApi } from '../api/devices-api';
 import type { Device, Passkey, RememberedDevice } from '../api/dto';
@@ -73,7 +74,7 @@ function passkeyRemovalFailure(error: unknown): string {
 @Component({
   selector: 'app-devices-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, Empty, QitsBadge, QitsButton],
+  imports: [DatePipe, Empty, Badge, Button],
   styleUrls: ['../ui/page.css'],
   styles: `
     table {
@@ -136,7 +137,7 @@ function passkeyRemovalFailure(error: unknown): string {
   template: `
     <header class="head">
       <h1>Signed-in devices</h1>
-      <qits-button
+      <app-button
         variant="secondary"
         size="sm"
         [busy]="signingOut()"
@@ -144,7 +145,7 @@ function passkeyRemovalFailure(error: unknown): string {
         (pressed)="signOut()"
       >
         Sign out
-      </qits-button>
+      </app-button>
     </header>
 
     <section class="families">
@@ -178,7 +179,7 @@ function passkeyRemovalFailure(error: unknown): string {
             @for (device of devices(); track device.id) {
               <tr [class.revoked]="device.revokedAt !== null">
                 <td>
-                  <qits-badge
+                  <app-badge
                     [tone]="device.revokedAt ? 'neutral' : 'info'"
                     [label]="label(device)"
                   />
@@ -193,7 +194,7 @@ function passkeyRemovalFailure(error: unknown): string {
                 </td>
                 <td class="actions">
                   @if (!device.revokedAt) {
-                    <qits-button
+                    <app-button
                       variant="secondary"
                       size="sm"
                       [busy]="revoking() === device.id"
@@ -201,7 +202,7 @@ function passkeyRemovalFailure(error: unknown): string {
                       (pressed)="revoke(device)"
                     >
                       Revoke
-                    </qits-button>
+                    </app-button>
                   }
                 </td>
               </tr>
@@ -248,13 +249,13 @@ function passkeyRemovalFailure(error: unknown): string {
                 <td>
                   {{ device.label }}
                   @if (device.current) {
-                    <qits-badge tone="info" label="This device" />
+                    <app-badge tone="info" label="This device" />
                   }
                 </td>
                 <td>{{ device.lastUsedAt | date: 'medium' }}</td>
                 <td>{{ device.expiresAt | date: 'medium' }}</td>
                 <td class="actions">
-                  <qits-button
+                  <app-button
                     variant="secondary"
                     size="sm"
                     [busy]="revokingRemembered() === device.id"
@@ -262,7 +263,7 @@ function passkeyRemovalFailure(error: unknown): string {
                     (pressed)="revokeRemembered(device)"
                   >
                     Revoke
-                  </qits-button>
+                  </app-button>
                 </td>
               </tr>
             }
@@ -304,7 +305,7 @@ function passkeyRemovalFailure(error: unknown): string {
                 <td>{{ authenticator(passkey) }}</td>
                 <td [title]="passkey.credentialId">{{ key(passkey) }}</td>
                 <td class="actions">
-                  <qits-button
+                  <app-button
                     variant="secondary"
                     size="sm"
                     [busy]="removingPasskey() === passkey.credentialId"
@@ -312,7 +313,7 @@ function passkeyRemovalFailure(error: unknown): string {
                     (pressed)="removePasskey(passkey)"
                   >
                     Remove
-                  </qits-button>
+                  </app-button>
                 </td>
               </tr>
             }

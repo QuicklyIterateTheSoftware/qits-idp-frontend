@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { QitsButton } from '@qits/ui-components';
+import { Button } from '../ui/button';
 import { AuthApi } from '../api/auth-api';
 import { AUTH_BROWSER } from '../auth/browser';
 import { authFailure } from '../auth/failure';
@@ -38,7 +38,7 @@ type Pending = 'passkey' | 'password' | null;
  * platform.
  *
  * **There is a `<form>` element, and it never submits.** The sibling explorers build forms out of
- * labelled fields and a `qits-button` with no `<form>` around them, and that shape is wrong on this
+ * labelled fields and an `app-button` with no `<form>` around them, and that shape is wrong on this
  * one page: a password input outside a form is invisible to the browser's own credential manager —
  * Chrome says so in the console — so nothing would ever offer to save the password this page
  * accepts. The element is there for that, and for nothing else. It holds no submit button, so
@@ -65,7 +65,7 @@ type Pending = 'passkey' | 'password' | null;
 @Component({
   selector: 'app-login-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [QitsButton, RouterLink],
+  imports: [Button, RouterLink],
   styleUrls: ['../ui/auth.css'],
   template: `
     <div class="card">
@@ -99,14 +99,14 @@ type Pending = 'passkey' | 'password' | null;
 
           @if (passkeys) {
             <div class="actions">
-              <qits-button
+              <app-button
                 variant="primary"
                 [disabled]="!named() || pending() !== null"
                 [busy]="pending() === 'passkey'"
                 (pressed)="withPasskey()"
               >
                 Sign in with a passkey
-              </qits-button>
+              </app-button>
             </div>
             <p class="hint">Your authenticator answers. Nothing secret is typed on this page.</p>
           } @else {
@@ -130,14 +130,14 @@ type Pending = 'passkey' | 'password' | null;
               />
             </label>
             <div class="actions">
-              <qits-button
+              <app-button
                 [variant]="passkeys ? 'secondary' : 'primary'"
                 [disabled]="!named() || !password() || pending() !== null"
                 [busy]="pending() === 'password'"
                 (pressed)="withPassword()"
               >
                 Sign in with a password
-              </qits-button>
+              </app-button>
             </div>
           </div>
         </form>

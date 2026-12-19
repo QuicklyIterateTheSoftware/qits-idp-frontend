@@ -88,7 +88,7 @@ describe('CliPage', () => {
     await open('/connect/cli?code=abc123');
 
     (harness.fixture.nativeElement as HTMLElement)
-      .querySelector('qits-button button')
+      .querySelector('app-button button')
       ?.dispatchEvent(new Event('click'));
     await settle();
 
@@ -101,7 +101,7 @@ describe('CliPage', () => {
     await open('/connect/cli?code=abc123');
 
     (harness.fixture.nativeElement as HTMLElement)
-      .querySelector('qits-button button')
+      .querySelector('app-button button')
       ?.dispatchEvent(new Event('click'));
     await settle();
 

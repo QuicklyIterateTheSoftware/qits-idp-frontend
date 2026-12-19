@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { QitsBadge } from '@qits/ui-components';
+import { Badge } from '../ui/badge';
 import { AdminApi, readFailure } from '../api/admin-api';
 import type { User } from '../api/dto';
 import { Empty } from '../ui/empty';
@@ -15,7 +15,7 @@ import { Empty } from '../ui/empty';
 @Component({
   selector: 'app-users-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, Empty, QitsBadge],
+  imports: [DatePipe, Empty, Badge],
   styleUrls: ['../ui/page.css'],
   styles: `
     .roles {
@@ -55,7 +55,7 @@ import { Empty } from '../ui/empty';
               <td>
                 <span class="roles">
                   @for (role of user.roles; track role) {
-                    <qits-badge tone="info" [label]="role" />
+                    <app-badge tone="info" [label]="role" />
                   } @empty {
                     —
                   }

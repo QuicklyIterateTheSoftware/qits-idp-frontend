@@ -1,9 +1,6 @@
 // @ts-check
 //
-// The `app` prefix is deliberate and it is a boundary marker, not a default left in place: a
-// `qits-*` element in a template comes from @qits/ui-components, an `app-*` element is this
-// application's own. Sharing the library prefix would make "is this ours or the design system's?"
-// unanswerable from the template.
+// Components and directives use the `app` prefix consistently across this application.
 const eslint = require('@eslint/js');
 const { defineConfig } = require('eslint/config');
 const tseslint = require('typescript-eslint');

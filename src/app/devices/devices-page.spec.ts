@@ -137,7 +137,7 @@ describe('DevicesPage', () => {
   function revokeButtons(): HTMLElement[] {
     return Array.from(
       (harness.fixture.nativeElement as HTMLElement).querySelectorAll(
-        'section.families qits-button button',
+        'section.families app-button button',
       ),
     );
   }
@@ -145,7 +145,7 @@ describe('DevicesPage', () => {
   function rememberedRevokeButtons(): HTMLElement[] {
     return Array.from(
       (harness.fixture.nativeElement as HTMLElement).querySelectorAll(
-        'section.remembered qits-button button',
+        'section.remembered app-button button',
       ),
     );
   }
@@ -153,7 +153,7 @@ describe('DevicesPage', () => {
   function passkeyRemoveButtons(): HTMLElement[] {
     return Array.from(
       (harness.fixture.nativeElement as HTMLElement).querySelectorAll(
-        'section.passkeys qits-button button',
+        'section.passkeys app-button button',
       ),
     );
   }
@@ -161,7 +161,7 @@ describe('DevicesPage', () => {
   function signOutButton(): HTMLElement | undefined {
     return Array.from(
       (harness.fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
-        'header qits-button button',
+        'header app-button button',
       ),
     ).find((button) => (button.textContent ?? '').includes('Sign out'));
   }

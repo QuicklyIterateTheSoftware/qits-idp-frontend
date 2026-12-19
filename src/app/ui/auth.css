@@ -8,9 +8,7 @@
    heading gives up its centring to match the fields beneath it.
 
    The colours, radii and the `.field`/`.label`/`.text`/`.hint`/`.failed` names are the platform's
-   form vocabulary, copied from the sibling explorers rather than invented here. There are still no
-   design tokens in @qits/ui-components; when there are, this sheet is one of the places that
-   collapses into them. */
+   form vocabulary, kept local to this standalone frontend. */
 
 :host {
   display: flex;
