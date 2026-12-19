@@ -1,5 +1,6 @@
+import { Location } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Button } from '../ui/button';
 import { AuthApi } from '../api/auth-api';
 import { AUTH_BROWSER } from '../auth/browser';
@@ -49,6 +50,14 @@ type Pending = 'passkey' | 'generated' | null;
  * generated password (or the reverse) happens session-authenticated from an account page that does
  * not exist yet. This page's job is the first credential, and offering both at once would ask a
  * person to make two decisions when they came to make an account.
+ *
+ * **A link can carry the token, and the address bar does not keep it** (qits-4230). qits-onboarding
+ * hands a person `/idp/register?token=…`; the page reads `?token=` into the token field once, on
+ * arrival, and replaces the address with the same one minus `token` (`history.replaceState`, through
+ * Angular's `Location`), keeping every other parameter — `return_host`, `redirect` and the rest still
+ * decide where registering lands. The token is still a secret until it is spent, so it should not sit
+ * in the history entry, a bookmark, or a screenshot of the address bar. It stays visible in the
+ * field, for the reason the field is not masked.
  *
  * **No chrome around it**, by the route table. See app.routes.ts.
  */
@@ -203,6 +212,8 @@ export class RegisterPage {
   private readonly api = inject(AuthApi);
   private readonly browser = inject(AUTH_BROWSER);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
 
   /** Fixed for the life of the document — see the sign-in page for why it is not a signal. */
   protected readonly passkeys = this.browser.secureContext && this.browser.credentials !== null;
@@ -219,6 +230,20 @@ export class RegisterPage {
   protected readonly ready = computed(
     () => this.token().trim().length > 0 && this.username().trim().length > 0,
   );
+
+  constructor() {
+    this.prefillToken();
+  }
+
+  /** Take `?token=` into the field and drop it from the address bar, keeping every other parameter. */
+  private prefillToken(): void {
+    const token = this.route.snapshot.queryParamMap.get('token');
+    if (token === null) return;
+    this.token.set(token.trim());
+    const tree = this.router.parseUrl(this.router.url);
+    delete tree.queryParams['token'];
+    this.location.replaceState(this.router.serializeUrl(tree));
+  }
 
   protected onToken(event: Event): void {
     this.token.set((event.target as HTMLInputElement).value);

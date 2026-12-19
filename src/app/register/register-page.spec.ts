@@ -1,5 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Location } from '@angular/common';
 import { provideLocationMocks } from '@angular/common/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -165,6 +166,36 @@ describe('RegisterPage', () => {
       expect(labels.some((text) => text.includes('Register with a passkey'))).toBe(true);
       expect(labels.some((text) => text.includes('Register without a passkey'))).toBe(true);
       expect(labels.findIndex((text) => text.includes('passkey'))).toBe(0);
+      http.verify();
+    });
+
+    it('prefills ?token= and drops it from the address, keeping the other parameters', async () => {
+      await open('/register?token=qits-reg-abc&redirect=%2Fidp%2Fclients');
+
+      const field = page().querySelector<HTMLInputElement>('input[autocomplete="off"]');
+      expect(field?.value).toBe('qits-reg-abc');
+      const address = TestBed.inject(Location).path();
+      expect(address).not.toContain('token');
+      expect(address).toBe('/register?redirect=%2Fidp%2Fclients');
+
+      await type('input[autocomplete="username webauthn"]', 'alice');
+      await press('without a passkey');
+      const register = http.expectOne('/idp/api/auth/register');
+      expect(register.request.body).toEqual({ username: 'alice', token: 'qits-reg-abc' });
+      register.flush(GENERATED);
+      await settle();
+      await press('Continue');
+      await settle();
+
+      // The redirect the link carried beside the token still decides where registering lands.
+      expect(assigned).toEqual(['/idp/clients']);
+    });
+
+    it('leaves the address alone when no token rides on it', async () => {
+      await open('/register?redirect=%2Fidp%2Fclients');
+
+      expect(page().querySelector<HTMLInputElement>('input[autocomplete="off"]')?.value).toBe('');
+      expect(TestBed.inject(Location).path()).toBe('/register?redirect=%2Fidp%2Fclients');
       http.verify();
     });
 
