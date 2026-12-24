@@ -33,7 +33,7 @@
     "@angular/compiler-cli": "^21.2.0",
     "@eslint/js": "^10.0.1",
     "@ngrx/signals": "^21.1.1",
-    "@qits/angular": "2026.1224.190108",
+    "@qits/angular": "2026.1224.212131",
     "angular-eslint": "^21.4.0",
     "eslint": "^10.8.0",
     "jsdom": "^28.0.0",
