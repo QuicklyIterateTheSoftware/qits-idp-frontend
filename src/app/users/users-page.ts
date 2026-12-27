@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Badge, type BadgeTone } from '../ui/badge';
@@ -22,7 +30,7 @@ const STATES: Record<Invitation['state'], { label: string; tone: BadgeTone }> = 
  * Inviting and deleting are on the CLI (`qits users invite`, `qits users delete`).
  *
  * Below it is every invitation ever made (qits-5478), the record of who let whom in, with a button that
- * takes back an open one. The service never sends the token, so a lost one cannot be read here.
+ * takes back an open one, after a question that names it. The service never sends the token, so a lost one cannot be read here.
  */
 @Component({
   selector: 'app-users-page',
@@ -58,6 +66,19 @@ const STATES: Record<Invitation['state'], { label: string; tone: BadgeTone }> = 
 
     td {
       overflow-wrap: anywhere;
+    }
+
+    .question {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.4rem 0;
+    }
+
+    .question p {
+      flex: 1 1 16rem;
+      margin: 0;
     }
 
     /* On a phone each invitation is a block of labelled lines: five columns do not fit. */
@@ -199,14 +220,39 @@ const STATES: Record<Invitation['state'], { label: string; tone: BadgeTone }> = 
                       variant="secondary"
                       size="sm"
                       [busy]="revoking() === invitation.id"
-                      [disabled]="revoking() !== null"
-                      (pressed)="revoke(invitation)"
+                      [disabled]="revoking() !== null || asking() === invitation.id"
+                      (pressed)="asking.set(invitation.id)"
                     >
                       Revoke
                     </app-button>
                   }
                 </td>
               </tr>
+              @if (asking() === invitation.id && invitation.state === 'OPEN') {
+                <tr>
+                  <td colspan="6">
+                    <div
+                      #question
+                      class="question"
+                      role="group"
+                      tabindex="-1"
+                      aria-labelledby="revoke-question"
+                    >
+                      <p id="revoke-question">
+                        Revoke the invitation that {{ invitation.mintedByName }} made on
+                        {{ invitation.createdAt | date: 'medium' }}? Whoever holds it cannot
+                        register any more.
+                      </p>
+                      <app-button size="sm" (pressed)="revoke(invitation)"
+                        >Yes, revoke it</app-button
+                      >
+                      <app-button variant="secondary" size="sm" (pressed)="asking.set(null)">
+                        Keep it
+                      </app-button>
+                    </div>
+                  </td>
+                </tr>
+              }
             }
           </tbody>
         </table>
@@ -225,15 +271,21 @@ export class UsersPage {
   protected readonly invitations = signal<readonly Invitation[]>([]);
   protected readonly invitationsLoading = signal(true);
   protected readonly invitationsFailure = signal<string | null>(null);
+  /** The invitation whose revocation waits for a yes. */
+  protected readonly asking = signal<string | null>(null);
   protected readonly revoking = signal<string | null>(null);
+  private readonly question = viewChild<ElementRef<HTMLElement>>('question');
 
   constructor() {
+    // So that a keyboard and a screen reader are at the question.
+    effect(() => this.question()?.nativeElement.focus());
     void this.load();
     void this.loadInvitations();
   }
 
   protected async revoke(invitation: Invitation): Promise<void> {
     if (this.revoking()) return;
+    this.asking.set(null);
     this.revoking.set(invitation.id);
     this.invitationsFailure.set(null);
     try {

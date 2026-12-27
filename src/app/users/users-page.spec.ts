@@ -75,6 +75,12 @@ describe('UsersPage', () => {
     fixture.detectChanges();
   }
 
+  async function press(fixture: ComponentFixture<UsersPage>, label: string) {
+    const all = (fixture.nativeElement as HTMLElement).querySelectorAll('button');
+    [...all].find((b) => b.textContent?.trim() === label)!.click();
+    await settle(fixture);
+  }
+
   const invitationRows = (page: HTMLElement) => page.querySelectorAll('.invitations tbody tr');
   const button = (page: HTMLElement) =>
     page.querySelector<HTMLButtonElement>('.invitations button');
@@ -123,7 +129,8 @@ describe('UsersPage', () => {
   it('revokes an open invitation and reads the list again', async () => {
     const { fixture, page } = await open((req) => req.flush([ADMIN]), [OPEN]);
 
-    button(page)?.click();
+    await press(fixture, 'Revoke');
+    await press(fixture, 'Yes, revoke it');
     http.expectOne(REVOKE).flush(null, { status: 204, statusText: 'No Content' });
     await settle(fixture);
     list([REVOKED]);
@@ -134,10 +141,30 @@ describe('UsersPage', () => {
     expect(button(page)).toBeNull();
   });
 
+  it('asks before it revokes, and names the invitation', async () => {
+    const { fixture, page } = await open(
+      (req) => req.flush([ADMIN]),
+      [{ ...OPEN, id: 'another', mintedByName: 'bob' }, OPEN],
+    );
+
+    page.querySelectorAll<HTMLButtonElement>('.invitations button')[1].click();
+    await settle(fixture);
+    http.expectNone(REVOKE);
+    const question = page.querySelector<HTMLElement>('.question');
+    expect(question?.textContent).toContain('the invitation that alice made on Dec 27, 2026');
+    expect(document.activeElement).toBe(question);
+
+    await press(fixture, 'Keep it');
+    http.expectNone(REVOKE);
+    expect(page.querySelector('.question')).toBeNull();
+    expect(invitationRows(page)[1].textContent).toContain('Open');
+  });
+
   it('says that an invitation was used in the meantime, and shows by whom', async () => {
     const { fixture, page } = await open((req) => req.flush([ADMIN]), [OPEN]);
 
-    button(page)?.click();
+    await press(fixture, 'Revoke');
+    await press(fixture, 'Yes, revoke it');
     http.expectOne(REVOKE).flush({ error: 'conflict' }, { status: 409, statusText: 'Conflict' });
     await settle(fixture);
     list([{ ...USED, id: OPEN.id }]);
@@ -150,7 +177,8 @@ describe('UsersPage', () => {
   it('keeps an invitation that could not be revoked', async () => {
     const { fixture, page } = await open((req) => req.flush([ADMIN]), [OPEN]);
 
-    button(page)?.click();
+    await press(fixture, 'Revoke');
+    await press(fixture, 'Yes, revoke it');
     http.expectOne(REVOKE).flush(null, { status: 500, statusText: 'Server Error' });
     await settle(fixture);
 
