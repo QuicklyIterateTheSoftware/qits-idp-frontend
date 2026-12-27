@@ -41,6 +41,11 @@ was made by default (qits-5478). Users are per-installation by decision, so a se
 from its own token — which is also why a passkey's binding to the relying-party id
 costs nothing here.
 
+**A device that joined with the token is asked about** (qits-5479). A token `qits_idp_…` also connects
+one device, and a stranger may have used the link first. So `/idp/register` names the device and when
+it joined, and asks whether it is the person's. Only "yes" sends `keepDevice: true`; after anything
+else the idp disconnects the device.
+
 **Commissioned clients are not listed.** A commission is a short-lived credential a service makes
 for one context, such as a CI run. `GET /idp/api/clients` shows a service only its own, over its
 own Basic pair, and there is no listing across owners.

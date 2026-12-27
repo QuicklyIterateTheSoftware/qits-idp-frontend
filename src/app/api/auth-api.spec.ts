@@ -42,6 +42,17 @@ describe('AuthApi', () => {
     await expect(pending).resolves.toEqual({ challenge: 'BAUG' });
   });
 
+  it('asks which device joined with a token', async () => {
+    const pending = api.registerDevice('token-abc');
+
+    const request = http.expectOne('/idp/api/auth/register-device');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ token: 'token-abc' });
+    request.flush({});
+
+    await expect(pending).resolves.toEqual({});
+  });
+
   it('registers with an attestation, and never a password of its own', async () => {
     const attestation = {
       id: 'credential-id',

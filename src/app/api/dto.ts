@@ -103,6 +103,14 @@ export interface RegisterRequest {
   readonly username: string;
   readonly token: string;
   readonly attestation?: AttestationJson;
+  /** The device that joined with the token is this person's. Without `true` the idp disconnects it. */
+  readonly keepDevice?: boolean;
+}
+
+/** The device that joined with a register token before anybody registered. Empty when none did. */
+export interface RegisterDevice {
+  readonly name?: string;
+  readonly joinedAt?: string;
 }
 
 /**

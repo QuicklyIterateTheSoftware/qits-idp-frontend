@@ -6,6 +6,7 @@ import type {
   AuthSession,
   CreationOptionsJson,
   LoginRequest,
+  RegisterDevice,
   RegisterRequest,
   RegisterResult,
   ReturnLocation,
@@ -13,7 +14,8 @@ import type {
 } from './dto';
 
 /**
- * The four calls that make a person. Two ask the server what ceremony to run, two finish it.
+ * The calls that make a person. Two ask the server what ceremony to run, two finish it, and one asks
+ * which device a register token has connected already.
  *
  * **`HttpClient` on the fetch backend, not `fetch` directly** — the house choice everywhere, and it
  * earns itself twice over here. `HttpTestingController` is the only request-mocking story this
@@ -44,6 +46,13 @@ export class AuthApi {
         username,
         token,
       }),
+    );
+  }
+
+  /** The device that joined with the token already. Empty when none did. */
+  registerDevice(token: string): Promise<RegisterDevice> {
+    return firstValueFrom(
+      this.http.post<RegisterDevice>(`${this.base}/idp/api/auth/register-device`, { token }),
     );
   }
 

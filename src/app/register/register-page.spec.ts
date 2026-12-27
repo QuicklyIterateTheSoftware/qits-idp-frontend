@@ -343,6 +343,101 @@ describe('RegisterPage', () => {
       expect(assigned).toEqual(['https://prod.wohlben.eu/projects']);
     });
 
+    describe('with a token that connects a device', () => {
+      const TOKEN = 'qits_idp_key~secret';
+      const DEVICE = { name: 'pixel-8', joinedAt: '2026-08-14T06:00:00Z' };
+
+      async function start(label: string, device: object): Promise<void> {
+        await open(`/register?token=${TOKEN}`);
+        await type('input[autocomplete="username webauthn"]', 'alice');
+        await press(label);
+        const asked = http.expectOne('/idp/api/auth/register-device');
+        expect(asked.request.body).toEqual({ token: TOKEN });
+        asked.flush(device);
+        await settle();
+      }
+
+      for (const [label, keep] of [
+        ['Yes, it is mine', true],
+        ['No, disconnect it', false],
+      ] as const) {
+        it(`names the device, registers nobody yet, and sends "${label}"`, async () => {
+          await start('without a passkey', DEVICE);
+
+          const shown = page().querySelector('[data-testid="joined-device"]')?.textContent;
+          expect(shown).toContain('pixel-8');
+          expect(shown).toContain('2026');
+          http.expectNone('/idp/api/auth/register');
+
+          await press(label);
+          const register = http.expectOne('/idp/api/auth/register');
+          expect(register.request.body).toEqual({ username: 'alice', token: TOKEN, keepDevice: keep });
+          register.flush(GENERATED);
+          await settle();
+          expect(page().querySelector('[data-testid="generated-password"]')).not.toBeNull();
+        });
+      }
+
+      it('asks before the passkey prompt, and once', async () => {
+        await start('with a passkey', DEVICE);
+        expect(ceremonies).toHaveLength(0);
+
+        await press('Yes, it is mine');
+        http
+          .expectOne('/idp/api/auth/register-options')
+          .flush({
+            rp: { id: 'localhost', name: 'qits platform' },
+            user: { id: 'AQID', name: 'alice', displayName: 'alice' },
+            challenge: 'BAUG',
+            pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+            excludeCredentials: [],
+          });
+        await settle();
+
+        const register = http.expectOne('/idp/api/auth/register');
+        expect(register.request.body).toMatchObject({ token: TOKEN, keepDevice: true });
+        register.flush(SESSION);
+        await settle();
+        await landing();
+      });
+
+      it('asks nothing when no device joined, and claims none', async () => {
+        await start('without a passkey', {});
+
+        const register = http.expectOne('/idp/api/auth/register');
+        expect(register.request.body).toEqual({ username: 'alice', token: TOKEN });
+      });
+
+      it('asks again for another token', async () => {
+        await start('without a passkey', DEVICE);
+        await press('Yes, it is mine');
+        http
+          .expectOne('/idp/api/auth/register')
+          .flush({}, { status: 401, statusText: 'Unauthorized' });
+        await settle();
+
+        await type('input[autocomplete="off"]', 'qits_idp_other~secret');
+        await press('without a passkey');
+        http.expectOne('/idp/api/auth/register-device').flush(DEVICE);
+        await settle();
+        http.expectNone('/idp/api/auth/register');
+        expect(page().querySelector('[data-testid="joined-device"]')).not.toBeNull();
+      });
+
+      it('registers nobody when the device cannot be read', async () => {
+        await open(`/register?token=${TOKEN}`);
+        await type('input[autocomplete="username webauthn"]', 'alice');
+        await press('without a passkey');
+        http
+          .expectOne('/idp/api/auth/register-device')
+          .flush({}, { status: 500, statusText: 'Server Error' });
+        await settle();
+
+        http.expectNone('/idp/api/auth/register');
+        expect(page().querySelector('[role="alert"]')).not.toBeNull();
+      });
+    });
+
     it('says one calm thing on a spent token, and nothing the server said', async () => {
       await open();
       await fillIdentity();
