@@ -56,6 +56,7 @@ describe('App', () => {
     expect(layout.querySelector('nav')).toBeNull();
     expect(layout.querySelector('main app-users-page')).not.toBeNull();
     http.expectOne('/idp/api/users').flush([]);
+    http.expectOne('/idp/api/register-tokens').flush([]);
     http.verify();
   });
 

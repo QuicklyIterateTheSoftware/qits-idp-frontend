@@ -126,7 +126,7 @@ type Pending = 'passkey' | 'generated' | null;
         </div>
       } @else {
         <h1>Create an account</h1>
-        <p class="lede">The platform's bootstrap printed a register token. It is spent once.</p>
+        <p class="lede">You need a register token. It works once, and only until it ends.</p>
 
         <form (submit)="$event.preventDefault()">
           <label class="field">
@@ -336,7 +336,7 @@ export class RegisterPage {
     this.failure.set(
       authFailure(
         error,
-        'That did not create an account. Check the token and the username, and try again.',
+        'That did not create an account. Check the token and the username, and try again. A token works once, and only until it ends.',
       ),
     );
     this.pending.set(null);

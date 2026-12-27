@@ -2,14 +2,14 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { QITS_API_BASE } from './api-base';
-import type { ServiceClient, User } from './dto';
+import type { Invitation, ServiceClient, User } from './dto';
 
 /**
- * The reads behind the Users and Clients pages (qits-2531).
+ * The calls behind the Users and Clients pages (qits-2531).
  *
- * Both authenticate with the session cookie, like `DevicesApi`, and both need an account that holds
+ * All authenticate with the session cookie, like `DevicesApi`, and need an account that holds
  * `qits:admin`: the service answers 403 to any other session. The CLI reads the same APIs:
- * `qits users list` and `qits service-clients list`.
+ * `qits users list`, `qits users invitations list` and `qits service-clients list`.
  */
 @Injectable({ providedIn: 'root' })
 export class AdminApi {
@@ -19,6 +19,16 @@ export class AdminApi {
   /** Every account, sorted by username. */
   users(): Promise<User[]> {
     return firstValueFrom(this.http.get<User[]>(`${this.base}/idp/api/users`));
+  }
+
+  /** Every invitation ever made, newest first. */
+  invitations(): Promise<Invitation[]> {
+    return firstValueFrom(this.http.get<Invitation[]>(`${this.base}/idp/api/register-tokens`));
+  }
+
+  /** Take back an open invitation. One that is not open any more answers 409. */
+  revokeInvitation(id: string): Promise<void> {
+    return firstValueFrom(this.http.delete<void>(`${this.base}/idp/api/register-tokens/${id}`));
   }
 
   /** Every service client. */

@@ -196,3 +196,21 @@ export interface ServiceClient {
   readonly createdAt: string;
   readonly rotatedAt: string | null;
 }
+
+/**
+ * One invitation, as `GET /idp/api/register-tokens` answers it (qits-5478). Never the token.
+ *
+ * `mintedByName` and `revokedByName` are a username, a service client's id, or `user:<id>` once that
+ * user is deleted. `createdUsername` stays when the user it made is deleted.
+ */
+export interface Invitation {
+  readonly id: string;
+  readonly state: 'OPEN' | 'USED' | 'EXPIRED' | 'REVOKED';
+  readonly mintedByName: string;
+  readonly createdAt: string;
+  readonly expiresAt: string;
+  readonly consumedAt: string | null;
+  readonly createdUsername: string | null;
+  readonly revokedAt: string | null;
+  readonly revokedByName: string | null;
+}

@@ -21,6 +21,7 @@ form to reach `/idp/clients`, is no better.
 
 **Every page reads its real API.** `login` and `register` talk to `/idp/api/auth/*`. The
 administrative pages read with the session cookie (qits-2531): `users` lists `GET /idp/api/users`,
+and below it the invitations of `GET /idp/api/register-tokens`, where an open one can be revoked;
 `clients` lists `GET /idp/api/service-clients` — one row per service's `idp:client`, never a secret
 — and `devices` lists the account's own credentials. `users` and `clients` need an account with
 `qits:admin`; any other session is told so. The CLI reads the same APIs: `qits users list` and
@@ -35,8 +36,9 @@ automated tests use.
 
 **Registration is gated by a token, not closed.** The platform's bootstrap mints one register token
 and prints it in its closing report. The page takes it, spends it once, and the account it makes is
-the installation's first administrator. Users are per-installation by decision, so a second
-platform starts from its own token — which is also why a passkey's binding to the relying-party id
+the installation's first administrator. A token also ends by itself, 24 hours after it
+was made by default (qits-5478). Users are per-installation by decision, so a second platform starts
+from its own token — which is also why a passkey's binding to the relying-party id
 costs nothing here.
 
 **Commissioned clients are not listed.** A commission is a short-lived credential a service makes

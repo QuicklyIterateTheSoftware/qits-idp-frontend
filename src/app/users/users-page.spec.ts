@@ -1,10 +1,13 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
-import type { User } from '../api/dto';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import type { Invitation, User } from '../api/dto';
 import { UsersPage } from './users-page';
 
-/** The Users page reads `GET /idp/api/users` with the session and draws one row per account. */
+/**
+ * The Users page reads `GET /idp/api/users` with the session and draws one row per account, and below
+ * it one row per invitation of `GET /idp/api/register-tokens`.
+ */
 describe('UsersPage', () => {
   let http: HttpTestingController;
 
@@ -15,6 +18,33 @@ describe('UsersPage', () => {
   };
   const PLAIN: User = { username: 'bob', createdAt: '2026-10-16T09:00:00Z', roles: [] };
 
+  const OPEN: Invitation = {
+    id: '11111111-0000-4000-8000-000000000001',
+    state: 'OPEN',
+    mintedByName: 'alice',
+    createdAt: '2026-12-27T09:00:00Z',
+    expiresAt: '2026-12-28T09:00:00Z',
+    consumedAt: null,
+    createdUsername: null,
+    revokedAt: null,
+    revokedByName: null,
+  };
+  const USED: Invitation = {
+    ...OPEN,
+    id: '11111111-0000-4000-8000-000000000002',
+    state: 'USED',
+    mintedByName: 'dev-qits-onboarding',
+    consumedAt: '2026-12-27T10:00:00Z',
+    createdUsername: 'bob',
+  };
+  const REVOKED: Invitation = {
+    ...OPEN,
+    state: 'REVOKED',
+    revokedAt: '2026-12-27T11:00:00Z',
+    revokedByName: 'carol',
+  };
+  const REVOKE = { method: 'DELETE', url: `/idp/api/register-tokens/${OPEN.id}` };
+
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -24,38 +54,113 @@ describe('UsersPage', () => {
 
   afterEach(() => http.verify());
 
-  async function open(answer: (req: ReturnType<HttpTestingController['expectOne']>) => void) {
+  async function open(
+    answer: (req: ReturnType<HttpTestingController['expectOne']>) => void,
+    invitations: Invitation[] = [],
+  ) {
     const fixture = TestBed.createComponent(UsersPage);
     answer(http.expectOne({ method: 'GET', url: '/idp/api/users' }));
-    await fixture.whenStable();
-    fixture.detectChanges();
-    return fixture.nativeElement as HTMLElement;
+    list(invitations);
+    await settle(fixture);
+    return { fixture, page: fixture.nativeElement as HTMLElement };
   }
 
+  function list(invitations: Invitation[]) {
+    http.expectOne({ method: 'GET', url: '/idp/api/register-tokens' }).flush(invitations);
+  }
+
+  async function settle(fixture: ComponentFixture<UsersPage>) {
+    await new Promise((done) => setTimeout(done));
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  const invitationRows = (page: HTMLElement) => page.querySelectorAll('.invitations tbody tr');
+  const button = (page: HTMLElement) =>
+    page.querySelector<HTMLButtonElement>('.invitations button');
+
   it('lists every user with its roles', async () => {
-    const page = await open((req) => req.flush([ADMIN, PLAIN]));
+    const { page } = await open((req) => req.flush([ADMIN, PLAIN]));
 
     const rows = page.querySelectorAll('tbody tr');
     expect(rows.length).toBe(2);
     expect(rows[0].textContent).toContain('alice');
     expect(rows[0].textContent).toContain('qits:admin');
     expect(rows[1].textContent).toContain('bob');
-    expect(page.querySelector('app-empty')).toBeNull();
+    expect(page.querySelector(':scope > app-empty')).toBeNull();
   });
 
   it('says there are no users when the list is empty', async () => {
-    const page = await open((req) => req.flush([]));
+    const { page } = await open((req) => req.flush([]));
 
     expect(page.querySelector('table')).toBeNull();
     expect(page.querySelector('app-empty')?.textContent).toContain('There are no users');
   });
 
   it('tells a session without qits:admin that it needs the role', async () => {
-    const page = await open((req) =>
+    const { page } = await open((req) =>
       req.flush({ error: 'access_denied' }, { status: 403, statusText: 'Forbidden' }),
     );
 
     expect(page.querySelector('[role=alert]')?.textContent).toContain('qits:admin');
     expect(page.querySelector('table')).toBeNull();
+  });
+
+  it('shows who made an invitation, its state and the user it made', async () => {
+    const { page } = await open((req) => req.flush([ADMIN]), [OPEN, USED]);
+
+    const rows = invitationRows(page);
+    expect(rows.length).toBe(2);
+    expect(rows[0].textContent).toContain('Open');
+    expect(rows[0].textContent).toContain('alice');
+    expect(rows[0].querySelector('button')).not.toBeNull();
+    expect(rows[1].textContent).toContain('Used');
+    expect(rows[1].textContent).toContain('dev-qits-onboarding');
+    expect(rows[1].textContent).toContain('bob');
+    expect(rows[1].querySelector('button')).toBeNull();
+  });
+
+  it('revokes an open invitation and reads the list again', async () => {
+    const { fixture, page } = await open((req) => req.flush([ADMIN]), [OPEN]);
+
+    button(page)?.click();
+    http.expectOne(REVOKE).flush(null, { status: 204, statusText: 'No Content' });
+    await settle(fixture);
+    list([REVOKED]);
+    await settle(fixture);
+
+    expect(invitationRows(page)[0].textContent).toContain('Revoked');
+    expect(invitationRows(page)[0].textContent).toContain('carol');
+    expect(button(page)).toBeNull();
+  });
+
+  it('says that an invitation was used in the meantime, and shows by whom', async () => {
+    const { fixture, page } = await open((req) => req.flush([ADMIN]), [OPEN]);
+
+    button(page)?.click();
+    http.expectOne(REVOKE).flush({ error: 'conflict' }, { status: 409, statusText: 'Conflict' });
+    await settle(fixture);
+    list([{ ...USED, id: OPEN.id }]);
+    await settle(fixture);
+
+    expect(page.querySelector('[role=alert]')?.textContent).toContain('not open any more');
+    expect(invitationRows(page)[0].textContent).toContain('bob');
+  });
+
+  it('keeps an invitation that could not be revoked', async () => {
+    const { fixture, page } = await open((req) => req.flush([ADMIN]), [OPEN]);
+
+    button(page)?.click();
+    http.expectOne(REVOKE).flush(null, { status: 500, statusText: 'Server Error' });
+    await settle(fixture);
+
+    expect(page.querySelector('[role=alert]')?.textContent).toContain('could not be revoked');
+    expect(button(page)?.disabled).toBe(false);
+  });
+
+  it('says that nobody has been invited', async () => {
+    const { page } = await open((req) => req.flush([ADMIN]));
+
+    expect(page.querySelector('.invitations')?.textContent).toContain('Nobody has been invited');
   });
 });

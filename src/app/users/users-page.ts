@@ -1,27 +1,100 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { Badge } from '../ui/badge';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Badge, type BadgeTone } from '../ui/badge';
+import { Button } from '../ui/button';
 import { AdminApi, readFailure } from '../api/admin-api';
-import type { User } from '../api/dto';
+import type { Invitation, User } from '../api/dto';
 import { Empty } from '../ui/empty';
+
+const STATES: Record<Invitation['state'], { label: string; tone: BadgeTone }> = {
+  OPEN: { label: 'Open', tone: 'warning' },
+  USED: { label: 'Used', tone: 'success' },
+  EXPIRED: { label: 'Expired', tone: 'neutral' },
+  REVOKED: { label: 'Revoked', tone: 'neutral' },
+};
 
 /**
  * The people with an account here (qits-2531): `GET /idp/api/users`, read with the session.
  *
  * A row is a name, when it was made and its roles; the service sends no credential. The list needs
  * an account with `qits:admin`, and any other session is told so rather than shown an empty table.
- * Inviting and deleting are on the CLI (`qits users invite`, `qits users delete`); this page reads.
+ * Inviting and deleting are on the CLI (`qits users invite`, `qits users delete`).
+ *
+ * Below it is every invitation ever made (qits-5478), the record of who let whom in, with a button that
+ * takes back an open one. The service never sends the token, so a lost one cannot be read here.
  */
 @Component({
   selector: 'app-users-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, Empty, Badge],
+  imports: [DatePipe, Empty, Badge, Button],
   styleUrls: ['../ui/page.css'],
   styles: `
     .roles {
       display: flex;
       flex-wrap: wrap;
       gap: 0.3rem;
+    }
+
+    section {
+      margin-top: 2rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid #e5e7eb;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 1.1rem;
+    }
+
+    .ended td {
+      color: #6b7280;
+    }
+
+    .actions {
+      text-align: right;
+      padding-right: 0;
+    }
+
+    td {
+      overflow-wrap: anywhere;
+    }
+
+    /* On a phone each invitation is a block of labelled lines: five columns do not fit. */
+    @media (max-width: 640px) {
+      .invitations table,
+      .invitations tbody,
+      .invitations tr,
+      .invitations td {
+        display: block;
+      }
+
+      .invitations thead {
+        display: none;
+      }
+
+      .invitations tr {
+        padding: 0.6rem 0;
+        border-bottom: 1px solid #e5e7eb;
+      }
+
+      .invitations td {
+        padding: 0.1rem 0;
+        border: 0;
+      }
+
+      .invitations td[data-label]::before {
+        content: attr(data-label) ': ';
+        color: #6b7280;
+      }
+
+      .invitations .actions {
+        text-align: left;
+      }
+
+      .invitations .actions:empty {
+        display: none;
+      }
     }
   `,
   template: `
@@ -71,6 +144,74 @@ import { Empty } from '../ui/empty';
       Invite a person with <code>qits users invite</code>, and remove one with
       <code>qits users delete</code>.
     </p>
+
+    <section class="invitations">
+      <h2>Invitations</h2>
+      <p class="lede">
+        Everybody who holds an open one can register, once, and is then an admin. Revoke those that
+        nobody needs any more.
+      </p>
+
+      @if (invitationsFailure()) {
+        <p class="failed" role="alert">{{ invitationsFailure() }}</p>
+      }
+
+      @if (invitations().length === 0) {
+        @if (!invitationsLoading() && !invitationsFailure()) {
+          <app-empty message="Nobody has been invited yet." />
+        }
+      } @else {
+        <table>
+          <thead>
+            <tr>
+              <th>State</th>
+              <th>Made by</th>
+              <th>Made</th>
+              <th>Ends</th>
+              <th>User</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (invitation of invitations(); track invitation.id) {
+              <tr [class.ended]="invitation.state !== 'OPEN'">
+                <td>
+                  <app-badge
+                    [tone]="states[invitation.state].tone"
+                    [label]="states[invitation.state].label"
+                  />
+                </td>
+                <td data-label="Made by">{{ invitation.mintedByName }}</td>
+                <td data-label="Made">{{ invitation.createdAt | date: 'medium' }}</td>
+                @if (invitation.revokedAt) {
+                  <td data-label="Revoked">
+                    {{ invitation.revokedAt | date: 'medium' }} by {{ invitation.revokedByName }}
+                  </td>
+                } @else if (invitation.consumedAt) {
+                  <td data-label="Used">{{ invitation.consumedAt | date: 'medium' }}</td>
+                } @else {
+                  <td data-label="Ends">{{ invitation.expiresAt | date: 'medium' }}</td>
+                }
+                <td data-label="User">{{ invitation.createdUsername ?? '—' }}</td>
+                <td class="actions">
+                  @if (invitation.state === 'OPEN') {
+                    <app-button
+                      variant="secondary"
+                      size="sm"
+                      [busy]="revoking() === invitation.id"
+                      [disabled]="revoking() !== null"
+                      (pressed)="revoke(invitation)"
+                    >
+                      Revoke
+                    </app-button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </section>
   `,
 })
 export class UsersPage {
@@ -80,8 +221,47 @@ export class UsersPage {
   protected readonly loading = signal(true);
   protected readonly failure = signal<string | null>(null);
 
+  protected readonly states = STATES;
+  protected readonly invitations = signal<readonly Invitation[]>([]);
+  protected readonly invitationsLoading = signal(true);
+  protected readonly invitationsFailure = signal<string | null>(null);
+  protected readonly revoking = signal<string | null>(null);
+
   constructor() {
     void this.load();
+    void this.loadInvitations();
+  }
+
+  protected async revoke(invitation: Invitation): Promise<void> {
+    if (this.revoking()) return;
+    this.revoking.set(invitation.id);
+    this.invitationsFailure.set(null);
+    try {
+      await this.api.revokeInvitation(invitation.id);
+      await this.loadInvitations();
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 409) {
+        // Used or expired since the list was read: the fresh list shows which.
+        await this.loadInvitations();
+        this.invitationsFailure.set('That invitation was not open any more. Nothing was revoked.');
+      } else {
+        this.invitationsFailure.set(
+          'That invitation could not be revoked. Reload the page and try again.',
+        );
+      }
+    } finally {
+      this.revoking.set(null);
+    }
+  }
+
+  private async loadInvitations(): Promise<void> {
+    try {
+      this.invitations.set(await this.api.invitations());
+    } catch (error) {
+      this.invitationsFailure.set(readFailure(error, 'invitations'));
+    } finally {
+      this.invitationsLoading.set(false);
+    }
   }
 
   private async load(): Promise<void> {
