@@ -167,7 +167,7 @@ const STATES: Record<Invitation['state'], { label: string; tone: BadgeTone }> = 
               <th>State</th>
               <th>Made by</th>
               <th>Made</th>
-              <th>Ends</th>
+              <th>End</th>
               <th>User</th>
               <th></th>
             </tr>
