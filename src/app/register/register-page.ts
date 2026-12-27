@@ -103,6 +103,11 @@ const CONNECTS = 'qits_idp_';
       border-radius: 6px;
     }
 
+    /* A device's name has up to 63 characters and need not have a place to break. */
+    .device {
+      overflow-wrap: anywhere;
+    }
+
     .copied {
       margin: 0.6rem 0 0;
       font-size: 0.85rem;
@@ -135,7 +140,7 @@ const CONNECTS = 'qits_idp_';
         </div>
       } @else if (device(); as joined) {
         <h1>Is this your device?</h1>
-        <p class="lede" data-testid="joined-device">
+        <p class="lede device" data-testid="joined-device">
           <strong>{{ joined.name }}</strong> was connected with this register token on
           {{ joined.joinedAt | date: 'medium' }}.
         </p>
