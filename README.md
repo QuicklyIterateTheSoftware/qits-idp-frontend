@@ -4,7 +4,8 @@ The identity provider's frontend: three public pages and three administrative on
 qits-platform-idp itself at `/idp/` through Quinoa.
 
 - **`/idp/login`** — where a person signs in, with a passkey or a password.
-- **`/idp/register`** — where a person spends a register token to make an account.
+- **`/idp/register`** — where a person spends a register token to make an account. A link carries the
+  token as `#token=…`, which no server sees (qits-5480); `?token=…` is qits-onboarding's.
 - **`/idp/connect/cli`** — where a person confirms a CLI sign-in code.
 - **`/idp/clients`**, **`/idp/users`**, **`/idp/devices`** — the administrative pages.
 
@@ -21,7 +22,8 @@ form to reach `/idp/clients`, is no better.
 
 **Every page reads its real API.** `login` and `register` talk to `/idp/api/auth/*`. The
 administrative pages read with the session cookie (qits-2531): `users` lists `GET /idp/api/users`,
-and below it the invitations of `GET /idp/api/register-tokens`, where an open one can be revoked;
+and below it the invitations of `GET /idp/api/register-tokens`, where an open one can be revoked. "Invite a person" makes an invitation whose link also connects a device
+(qits-5480), and shows that link once: it is worth an admin account;
 `clients` lists `GET /idp/api/service-clients` — one row per service's `idp:client`, never a secret
 — and `devices` lists the account's own credentials. `users` and `clients` need an account with
 `qits:admin`; any other session is told so. The CLI reads the same APIs: `qits users list` and

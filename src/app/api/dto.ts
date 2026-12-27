@@ -206,7 +206,10 @@ export interface ServiceClient {
 }
 
 /**
- * One invitation, as `GET /idp/api/register-tokens` answers it (qits-5478). Never the token.
+ * One register token, as `GET /idp/api/register-tokens` answers it (qits-5478). Never the token.
+ *
+ * An `INVITATION` registers a new person. A `DEVICE` connects a device of the user `username` and
+ * registers nobody (qits-5479). `deviceName` is the device that used either of them.
  *
  * `mintedByName` and `revokedByName` are a username, a service client's id, or `user:<id>` once that
  * user is deleted. `createdUsername` stays when the user it made is deleted.
@@ -214,6 +217,9 @@ export interface ServiceClient {
 export interface Invitation {
   readonly id: string;
   readonly state: 'OPEN' | 'USED' | 'EXPIRED' | 'REVOKED';
+  readonly purpose: 'INVITATION' | 'DEVICE';
+  readonly username: string | null;
+  readonly deviceName: string | null;
   readonly mintedByName: string;
   readonly createdAt: string;
   readonly expiresAt: string;
@@ -221,4 +227,19 @@ export interface Invitation {
   readonly createdUsername: string | null;
   readonly revokedAt: string | null;
   readonly revokedByName: string | null;
+}
+
+/**
+ * A new invitation whose link also connects a device (qits-5480), as `POST /idp/api/register-tokens`
+ * answers `connect`. The only answer that has the link: it is worth an admin account.
+ */
+export interface NewInvitation {
+  readonly id: string;
+  readonly expiresAt: string;
+  /** The page on the private network. */
+  readonly privateUrl: string;
+  /** The same page on the internet; missing where the platform has no public ingress. */
+  readonly publicUrl?: string;
+  /** Whether `publicUrl` answered already. */
+  readonly publicOpen: boolean;
 }

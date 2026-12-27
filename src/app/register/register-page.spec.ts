@@ -169,6 +169,26 @@ describe('RegisterPage', () => {
       http.verify();
     });
 
+    it('prefills #token= and drops it from the address, keeping where to go next', async () => {
+      const next = '/idp/authorize?client_id=qits-android&state=s';
+      await open(`/register?redirect=${encodeURIComponent(next)}#token=qits_idp_key~secret`);
+
+      const field = page().querySelector<HTMLInputElement>('input[autocomplete="off"]');
+      expect(field?.value).toBe('qits_idp_key~secret');
+      expect(TestBed.inject(Location).path(true)).not.toContain('secret');
+
+      await type('input[autocomplete="username webauthn"]', 'alice');
+      await press('without a passkey');
+      http.expectOne('/idp/api/auth/register-device').flush({});
+      await settle();
+      http.expectOne('/idp/api/auth/register').flush(GENERATED);
+      await settle();
+      await press('Continue');
+      await settle();
+      // The qits app goes on to its sign-in from here.
+      expect(assigned).toEqual([next]);
+    });
+
     it('prefills ?token= and drops it from the address, keeping the other parameters', async () => {
       await open('/register?token=qits-reg-abc&redirect=%2Fidp%2Fclients');
 

@@ -1,7 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import type { Invitation, User } from '../api/dto';
+import type { Invitation, NewInvitation, User } from '../api/dto';
+import { AUTH_BROWSER } from '../auth/browser';
 import { UsersPage } from './users-page';
 
 /**
@@ -21,6 +22,9 @@ describe('UsersPage', () => {
   const OPEN: Invitation = {
     id: '11111111-0000-4000-8000-000000000001',
     state: 'OPEN',
+    purpose: 'INVITATION',
+    username: null,
+    deviceName: null,
     mintedByName: 'alice',
     createdAt: '2026-12-27T09:00:00Z',
     expiresAt: '2026-12-28T09:00:00Z',
@@ -45,9 +49,26 @@ describe('UsersPage', () => {
   };
   const REVOKE = { method: 'DELETE', url: `/idp/api/register-tokens/${OPEN.id}` };
 
+  const LINKS: NewInvitation = {
+    id: OPEN.id,
+    expiresAt: OPEN.expiresAt,
+    privateUrl: 'https://idp.qits.example.test/idp/join/#t=qits_idp_key~secret',
+    publicUrl: 'https://qits.public.example.test/connect/?k=key#t=qits_idp_key~secret',
+    publicOpen: true,
+  };
+  let copies: string[];
+
   beforeEach(() => {
+    copies = [];
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: AUTH_BROWSER,
+          useValue: { copy: async (text: string) => copies.push(text) > 0 },
+        },
+      ],
     });
     http = TestBed.inject(HttpTestingController);
   });
@@ -84,6 +105,67 @@ describe('UsersPage', () => {
   const invitationRows = (page: HTMLElement) => page.querySelectorAll('.invitations tbody tr');
   const button = (page: HTMLElement) =>
     page.querySelector<HTMLButtonElement>('.invitations button');
+  const shownLink = (page: HTMLElement) =>
+    page.querySelector('[data-testid="invitation-link"]')?.textContent;
+
+  async function invite(answer: NewInvitation) {
+    const opened = await open((req) => req.flush([ADMIN]));
+    await press(opened.fixture, 'Invite a person');
+    const asked = http.expectOne({ method: 'POST', url: '/idp/api/register-tokens' });
+    expect(asked.request.body).toEqual({ connect: true });
+    asked.flush(answer, { status: 201, statusText: 'Created' });
+    await settle(opened.fixture);
+    list([OPEN]);
+    await settle(opened.fixture);
+    return opened;
+  }
+
+  it('invites a person with a link that connects, and says what it is worth', async () => {
+    const { fixture, page } = await invite(LINKS);
+
+    expect(shownLink(page)).toBe(LINKS.publicUrl);
+    expect(page.querySelector('.invite')?.textContent).toContain('become an admin');
+    expect(page.querySelector('.invite')?.textContent).toContain('one person only');
+    expect(page.querySelector('.invite [role=alert]')).toBeNull();
+    // Text, not an address: nothing here opens it or leaves it in the history.
+    expect(page.innerHTML).not.toMatch(/href="[^"]*secret/);
+    expect(invitationRows(page).length).toBe(1);
+
+    await press(fixture, 'Copy the link');
+    expect(copies).toEqual([LINKS.publicUrl]);
+
+    await press(fixture, 'Done');
+    expect(page.innerHTML).not.toContain('secret');
+  });
+
+  it('shows the private link, and why, while the public page does not answer', async () => {
+    const { page } = await invite({ ...LINKS, publicOpen: false });
+
+    expect(shownLink(page)).toBe(LINKS.privateUrl);
+    expect(page.querySelector('.invite [role=alert]')?.textContent).toContain('private network');
+  });
+
+  it('says when nobody could be invited', async () => {
+    const { fixture, page } = await open((req) => req.flush([ADMIN]));
+    await press(fixture, 'Invite a person');
+    http
+      .expectOne({ method: 'POST', url: '/idp/api/register-tokens' })
+      .flush(null, { status: 503, statusText: 'Unavailable' });
+    await settle(fixture);
+
+    expect(shownLink(page)).toBeUndefined();
+    expect(page.querySelector('.invite [role=alert]')?.textContent).toContain('No invitation');
+  });
+
+  it('tells an invitation from a token for a device', async () => {
+    const { page } = await open(
+      (req) => req.flush([ADMIN]),
+      [OPEN, { ...OPEN, id: 'device', purpose: 'DEVICE', username: 'bob', deviceName: 'pixel-8' }],
+    );
+
+    expect(invitationRows(page)[0].textContent).toContain('A new person');
+    expect(invitationRows(page)[1].textContent).toContain('A device of bob (pixel-8)');
+  });
 
   it('lists every user with its roles', async () => {
     const { page } = await open((req) => req.flush([ADMIN, PLAIN]));

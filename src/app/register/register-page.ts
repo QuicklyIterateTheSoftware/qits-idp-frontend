@@ -55,9 +55,11 @@ const CONNECTS = 'qits_idp_';
  * not exist yet. This page's job is the first credential, and offering both at once would ask a
  * person to make two decisions when they came to make an account.
  *
- * **A link can carry the token, and the address bar does not keep it** (qits-4230). qits-onboarding
- * hands a person `/idp/register?token=…`; the page reads `?token=` into the token field once, on
- * arrival, and replaces the address with the same one minus `token` (`history.replaceState`, through
+ * **A link can carry the token, and the address bar does not keep it** (qits-4230). The page that
+ * connects a device and the qits app open `/idp/register#token=…` (qits-5480): what follows `#` never
+ * reaches a server, so no log has it. qits-onboarding still hands out `?token=…`, which is read too.
+ * The page reads the token into its field once, on arrival, and replaces the address with the same one
+ * minus the token (`history.replaceState`, through
  * Angular's `Location`), keeping every other parameter — `return_host`, `redirect` and the rest still
  * decide where registering lands. The token is still a secret until it is spent, so it should not sit
  * in the history entry, a bookmark, or a screenshot of the address bar. It stays visible in the
@@ -270,13 +272,15 @@ export class RegisterPage {
     this.prefillToken();
   }
 
-  /** Take `?token=` into the field and drop it from the address bar, keeping every other parameter. */
+  /** Take the link's token into the field and drop it from the address bar, keeping every other parameter. */
   private prefillToken(): void {
-    const token = this.route.snapshot.queryParamMap.get('token');
+    const { fragment, queryParamMap } = this.route.snapshot;
+    const token = new URLSearchParams(fragment ?? '').get('token') ?? queryParamMap.get('token');
     if (token === null) return;
     this.token.set(token.trim());
     const tree = this.router.parseUrl(this.router.url);
     delete tree.queryParams['token'];
+    tree.fragment = null;
     this.location.replaceState(this.router.serializeUrl(tree));
   }
 

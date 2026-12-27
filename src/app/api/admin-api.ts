@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { QITS_API_BASE } from './api-base';
-import type { Invitation, ServiceClient, User } from './dto';
+import type { Invitation, NewInvitation, ServiceClient, User } from './dto';
 
 /**
  * The calls behind the Users and Clients pages (qits-2531).
@@ -24,6 +24,13 @@ export class AdminApi {
   /** Every invitation ever made, newest first. */
   invitations(): Promise<Invitation[]> {
     return firstValueFrom(this.http.get<Invitation[]>(`${this.base}/idp/api/register-tokens`));
+  }
+
+  /** Make an invitation whose link also connects a device. It may take 15 s, until the public page answers. */
+  invite(): Promise<NewInvitation> {
+    return firstValueFrom(
+      this.http.post<NewInvitation>(`${this.base}/idp/api/register-tokens`, { connect: true }),
+    );
   }
 
   /** Take back an open invitation. One that is not open any more answers 409. */

@@ -12,7 +12,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Badge, type BadgeTone } from '../ui/badge';
 import { Button } from '../ui/button';
 import { AdminApi, readFailure } from '../api/admin-api';
-import type { Invitation, User } from '../api/dto';
+import type { Invitation, NewInvitation, User } from '../api/dto';
+import { AUTH_BROWSER } from '../auth/browser';
 import { Empty } from '../ui/empty';
 
 const STATES: Record<Invitation['state'], { label: string; tone: BadgeTone }> = {
@@ -27,9 +28,13 @@ const STATES: Record<Invitation['state'], { label: string; tone: BadgeTone }> = 
  *
  * A row is a name, when it was made and its roles; the service sends no credential. The list needs
  * an account with `qits:admin`, and any other session is told so rather than shown an empty table.
- * Inviting and deleting are on the CLI (`qits users invite`, `qits users delete`).
+ * Deleting is on the CLI (`qits users delete`).
  *
- * Below it is every invitation ever made (qits-5478), the record of who let whom in, with a button that
+ * "Invite a person" makes an invitation whose link also connects the person's first device (qits-5480).
+ * The link is worth an admin account, so it is shown once, as text and not as an address to follow, and
+ * stays in this page's memory only.
+ *
+ * Below it is every token ever made, those for one more device of a user included (qits-5478), the record of who let whom in, with a button that
  * takes back an open one, after a question that names it. The service never sends the token, so a lost one cannot be read here.
  */
 @Component({
@@ -66,6 +71,27 @@ const STATES: Record<Invitation['state'], { label: string; tone: BadgeTone }> = 
 
     td {
       overflow-wrap: anywhere;
+    }
+
+    .link {
+      margin: 0.4rem 0 0.8rem;
+      padding: 0.7rem 0.8rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.85rem;
+      background: #f9fafb;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      overflow-wrap: anywhere;
+      user-select: all;
+    }
+
+    .warn {
+      padding: 0.5rem 0.65rem;
+      font-size: 0.9rem;
+      color: #92400e;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 6px;
     }
 
     .question {
@@ -161,16 +187,50 @@ const STATES: Record<Invitation['state'], { label: string; tone: BadgeTone }> = 
       </table>
     }
 
-    <p class="note">
-      Invite a person with <code>qits users invite</code>, and remove one with
-      <code>qits users delete</code>.
-    </p>
+    <p class="note">Remove a person with <code>qits users delete</code>.</p>
+
+    <section class="invite">
+      <h2>Invite a person</h2>
+      @if (invited(); as link) {
+        <p class="warn" role="note">
+          Whoever opens this link first can connect a device and become an admin here. Send it to one
+          person only, and privately. It is shown only this once.
+        </p>
+        <p class="link" data-testid="invitation-link">{{ link.url }}</p>
+        <p class="lede">
+          The person opens it on their phone or computer, connects that device, and then makes their
+          account. The link ends {{ link.expiresAt | date: 'medium' }}, or when you revoke it below.
+        </p>
+        @if (!link.isPublic) {
+          <p class="failed" role="alert">
+            The public page does not answer now, so this link works only on the private network. For
+            somebody outside, revoke it and try again later.
+          </p>
+        }
+        <div class="question">
+          <app-button size="sm" (pressed)="copy(link.url)">Copy the link</app-button>
+          <app-button variant="secondary" size="sm" (pressed)="invited.set(null)">Done</app-button>
+          <span role="status">{{ copied() }}</span>
+        </div>
+      } @else {
+        <p class="lede">
+          Makes a link for one new person. It connects their first device to the private network, and
+          with it they make their account.
+        </p>
+        <app-button [busy]="inviting()" [disabled]="inviting()" (pressed)="invite()">
+          Invite a person
+        </app-button>
+        @if (inviteFailure()) {
+          <p class="failed" role="alert">{{ inviteFailure() }}</p>
+        }
+      }
+    </section>
 
     <section class="invitations">
       <h2>Invitations</h2>
       <p class="lede">
-        Everybody who holds an open one can register, once, and is then an admin. Revoke those that
-        nobody needs any more.
+        Whoever holds an open one for a new person can register, once, and is then an admin. One for a
+        device connects one more device of that user. Revoke those that nobody needs any more.
       </p>
 
       @if (invitationsFailure()) {
@@ -186,6 +246,7 @@ const STATES: Record<Invitation['state'], { label: string; tone: BadgeTone }> = 
           <thead>
             <tr>
               <th>State</th>
+              <th>For</th>
               <th>Made by</th>
               <th>Made</th>
               <th>End</th>
@@ -202,6 +263,7 @@ const STATES: Record<Invitation['state'], { label: string; tone: BadgeTone }> = 
                     [label]="states[invitation.state].label"
                   />
                 </td>
+                <td data-label="For">{{ purpose(invitation) }}</td>
                 <td data-label="Made by">{{ invitation.mintedByName }}</td>
                 <td data-label="Made">{{ invitation.createdAt | date: 'medium' }}</td>
                 @if (invitation.revokedAt) {
@@ -230,7 +292,7 @@ const STATES: Record<Invitation['state'], { label: string; tone: BadgeTone }> = 
               </tr>
               @if (asking() === invitation.id && invitation.state === 'OPEN') {
                 <tr>
-                  <td colspan="6">
+                  <td colspan="7">
                     <div
                       #question
                       class="question"
@@ -240,8 +302,8 @@ const STATES: Record<Invitation['state'], { label: string; tone: BadgeTone }> = 
                     >
                       <p id="revoke-question">
                         Revoke the invitation that {{ invitation.mintedByName }} made on
-                        {{ invitation.createdAt | date: 'medium' }}? Whoever holds it cannot
-                        register any more.
+                        {{ invitation.createdAt | date: 'medium' }}? Whoever holds it cannot use it
+                        any more.
                       </p>
                       <app-button size="sm" (pressed)="revoke(invitation)"
                         >Yes, revoke it</app-button
@@ -274,6 +336,17 @@ export class UsersPage {
   /** The invitation whose revocation waits for a yes. */
   protected readonly asking = signal<string | null>(null);
   protected readonly revoking = signal<string | null>(null);
+
+  /** The link just made, until Done or the page is left. */
+  protected readonly invited = signal<{
+    readonly url: string;
+    readonly isPublic: boolean;
+    readonly expiresAt: string;
+  } | null>(null);
+  protected readonly inviting = signal(false);
+  protected readonly inviteFailure = signal<string | null>(null);
+  protected readonly copied = signal('');
+  private readonly browser = inject(AUTH_BROWSER);
   private readonly question = viewChild<ElementRef<HTMLElement>>('question');
 
   constructor() {
@@ -281,6 +354,37 @@ export class UsersPage {
     effect(() => this.question()?.nativeElement.focus());
     void this.load();
     void this.loadInvitations();
+  }
+
+  /** Who a token is for, and the device that used it. */
+  protected purpose({ purpose, username, deviceName }: Invitation): string {
+    const who = purpose === 'DEVICE' ? `A device of ${username ?? 'a deleted user'}` : 'A new person';
+    return deviceName ? `${who} (${deviceName})` : who;
+  }
+
+  protected async invite(): Promise<void> {
+    if (this.inviting()) return;
+    this.inviting.set(true);
+    this.inviteFailure.set(null);
+    this.copied.set('');
+    try {
+      this.invited.set(linkOf(await this.api.invite()));
+      await this.loadInvitations();
+    } catch (error) {
+      this.inviteFailure.set(
+        error instanceof HttpErrorResponse && error.status === 403
+          ? 'Only an account with the qits:admin role can invite a person.'
+          : 'No invitation could be made. Try again in a minute.',
+      );
+    } finally {
+      this.inviting.set(false);
+    }
+  }
+
+  protected async copy(link: string): Promise<void> {
+    this.copied.set(
+      (await this.browser.copy(link)) ? 'Copied.' : 'Not copied: select the link and copy it.',
+    );
   }
 
   protected async revoke(invitation: Invitation): Promise<void> {
@@ -325,4 +429,11 @@ export class UsersPage {
       this.loading.set(false);
     }
   }
+}
+
+/** The link to hand over: the public one once it answers, else the one on the private network. */
+function linkOf({ publicUrl, publicOpen, privateUrl, expiresAt }: NewInvitation) {
+  return publicUrl && publicOpen
+    ? { url: publicUrl, isPublic: true, expiresAt }
+    : { url: privateUrl, isPublic: false, expiresAt };
 }
