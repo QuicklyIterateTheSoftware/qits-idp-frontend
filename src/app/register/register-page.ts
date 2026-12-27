@@ -1,8 +1,9 @@
-import { Location } from '@angular/common';
+import { DatePipe, Location } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Button } from '../ui/button';
 import { AuthApi } from '../api/auth-api';
+import type { RegisterDevice } from '../api/dto';
 import { AUTH_BROWSER } from '../auth/browser';
 import { authFailure } from '../auth/failure';
 import { DEFAULT_REDIRECT, safeRedirect } from '../auth/redirect';
@@ -10,6 +11,9 @@ import { asAttestation, toCreationOptions } from '../auth/webauthn';
 
 /** Which action is in flight, or `null` when none is. Two buttons, one at a time. */
 type Pending = 'passkey' | 'generated' | null;
+
+/** How a register token starts that can connect a device. No other one has a device to ask about. */
+const CONNECTS = 'qits_idp_';
 
 /**
  * Where a person makes an account, which on this platform means spending a token that was printed
@@ -59,12 +63,17 @@ type Pending = 'passkey' | 'generated' | null;
  * in the history entry, a bookmark, or a screenshot of the address bar. It stays visible in the
  * field, for the reason the field is not masked.
  *
+ * **A device that joined with the token is asked about** (qits-5479). Whoever got hold of the link may
+ * have connected a device before the invited person came here, and registering would make it theirs.
+ * So the page names the device and when it joined, and only "yes" keeps it: the idp disconnects it
+ * after any other registration.
+ *
  * **No chrome around it**, by the route table. See app.routes.ts.
  */
 @Component({
   selector: 'app-register-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Button, RouterLink],
+  imports: [Button, DatePipe, RouterLink],
   styleUrls: ['../ui/auth.css'],
   styles: `
     /* The generated password is the page, once it exists. Monospaced and selectable for the same
@@ -92,6 +101,11 @@ type Pending = 'passkey' | 'generated' | null;
       background: #fffbeb;
       border: 1px solid #fde68a;
       border-radius: 6px;
+    }
+
+    /* A device's name has up to 63 characters and need not have a place to break. */
+    .device {
+      overflow-wrap: anywhere;
     }
 
     .copied {
@@ -123,6 +137,20 @@ type Pending = 'passkey' | 'generated' | null;
 
         <div class="actions">
           <app-button variant="primary" (pressed)="continue()">Continue</app-button>
+        </div>
+      } @else if (device(); as joined) {
+        <h1>Is this your device?</h1>
+        <p class="lede device" data-testid="joined-device">
+          <strong>{{ joined.name }}</strong> was connected with this register token on
+          {{ joined.joinedAt | date: 'medium' }}.
+        </p>
+        <p class="hint">
+          If you did not connect it, somebody else used your link. Choose No, and tell an admin.
+        </p>
+
+        <div class="actions">
+          <app-button variant="secondary" (pressed)="answer(false)">No, disconnect it</app-button>
+          <app-button variant="secondary" (pressed)="answer(true)">Yes, it is mine</app-button>
         </div>
       } @else {
         <h1>Create an account</h1>
@@ -223,6 +251,13 @@ export class RegisterPage {
   protected readonly pending = signal<Pending>(null);
   protected readonly failure = signal<string | null>(null);
 
+  /** The device that joined with the token, while the person is asked whether it is theirs. */
+  protected readonly device = signal<RegisterDevice | null>(null);
+  /** The answer, which counts for that token alone. */
+  private answered: { readonly token: string; readonly keep: boolean } | null = null;
+  /** What the person pressed before they were asked. */
+  private resume: () => Promise<void> = async () => undefined;
+
   /** Set once registration without a passkey succeeds. Holds the idp's one-time answer, nothing more. */
   protected readonly generatedPassword = signal<string | null>(null);
   protected readonly copied = signal(false);
@@ -253,6 +288,29 @@ export class RegisterPage {
     this.username.set((event.target as HTMLInputElement).value);
   }
 
+  /** True when nothing has to be asked about a device. Otherwise the question is on the page now. */
+  private async deviceSettled(token: string, resume: () => Promise<void>): Promise<boolean> {
+    if (!token.startsWith(CONNECTS) || this.answered?.token === token) return true;
+    const device = await this.api.registerDevice(token);
+    if (!device.name) return true;
+    this.resume = resume;
+    this.pending.set(null);
+    this.device.set(device);
+    return false;
+  }
+
+  /** The answer goes on with what was pressed; the click is a fresh one for the passkey prompt. */
+  protected answer(keep: boolean): void {
+    this.answered = { token: this.token().trim(), keep };
+    this.device.set(null);
+    void this.resume();
+  }
+
+  /** What the registration says of the device: nothing, unless the person was asked. */
+  private aboutDevice(token: string): { keepDevice?: boolean } {
+    return this.answered?.token === token ? { keepDevice: this.answered.keep } : {};
+  }
+
   /** Options, ceremony, attestation. The token rides on both calls; the server spends it once. */
   protected async withPasskey(): Promise<void> {
     if (!this.passkeys || !this.ready() || this.pending()) return;
@@ -261,11 +319,17 @@ export class RegisterPage {
     this.pending.set('passkey');
     this.failure.set(null);
     try {
+      if (!(await this.deviceSettled(token, () => this.withPasskey()))) return;
       const options = await this.api.registerOptions(username, token);
       const credential = await this.browser.credentials?.create({
         publicKey: toCreationOptions(options),
       });
-      await this.api.register({ username, token, attestation: asAttestation(credential ?? null) });
+      await this.api.register({
+        username,
+        token,
+        attestation: asAttestation(credential ?? null),
+        ...this.aboutDevice(token),
+      });
       await this.arrive();
     } catch (error) {
       this.refuse(error);
@@ -278,12 +342,15 @@ export class RegisterPage {
    */
   protected async withoutPasskey(): Promise<void> {
     if (!this.ready() || this.pending()) return;
+    const token = this.token().trim();
     this.pending.set('generated');
     this.failure.set(null);
     try {
+      if (!(await this.deviceSettled(token, () => this.withoutPasskey()))) return;
       const result = await this.api.register({
         username: this.username().trim(),
-        token: this.token().trim(),
+        token,
+        ...this.aboutDevice(token),
       });
       if (result.password) {
         // The common case: hold it for the person to read, copy and acknowledge.
