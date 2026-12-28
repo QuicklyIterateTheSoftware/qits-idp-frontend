@@ -57,7 +57,7 @@ const CONNECTS = 'qits_idp_';
  *
  * **A link can carry the token, and the address bar does not keep it** (qits-4230). The page that
  * connects a device and the qits app open `/idp/register#token=…` (qits-5480): what follows `#` never
- * reaches a server, so no log has it. qits-onboarding still hands out `?token=…`, which is read too.
+ * reaches a server, so no log has it. A `?token=…` is not read: it would be in every log on the way.
  * The page reads the token into its field once, on arrival, and replaces the address with the same one
  * minus the token (`history.replaceState`, through
  * Angular's `Location`), keeping every other parameter — `return_host`, `redirect` and the rest still
@@ -274,12 +274,10 @@ export class RegisterPage {
 
   /** Take the link's token into the field and drop it from the address bar, keeping every other parameter. */
   private prefillToken(): void {
-    const { fragment, queryParamMap } = this.route.snapshot;
-    const token = new URLSearchParams(fragment ?? '').get('token') ?? queryParamMap.get('token');
+    const token = new URLSearchParams(this.route.snapshot.fragment ?? '').get('token');
     if (token === null) return;
     this.token.set(token.trim());
     const tree = this.router.parseUrl(this.router.url);
-    delete tree.queryParams['token'];
     tree.fragment = null;
     this.location.replaceState(this.router.serializeUrl(tree));
   }

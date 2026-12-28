@@ -189,14 +189,12 @@ describe('RegisterPage', () => {
       expect(assigned).toEqual([next]);
     });
 
-    it('prefills ?token= and drops it from the address, keeping the other parameters', async () => {
-      await open('/register?token=qits-reg-abc&redirect=%2Fidp%2Fclients');
+    it('sends the token of the link and keeps the other parameters', async () => {
+      await open('/register?redirect=%2Fidp%2Fclients#token=qits-reg-abc');
 
       const field = page().querySelector<HTMLInputElement>('input[autocomplete="off"]');
       expect(field?.value).toBe('qits-reg-abc');
-      const address = TestBed.inject(Location).path();
-      expect(address).not.toContain('token');
-      expect(address).toBe('/register?redirect=%2Fidp%2Fclients');
+      expect(TestBed.inject(Location).path(true)).toBe('/register?redirect=%2Fidp%2Fclients');
 
       await type('input[autocomplete="username webauthn"]', 'alice');
       await press('without a passkey');
@@ -209,6 +207,12 @@ describe('RegisterPage', () => {
 
       // The redirect the link carried beside the token still decides where registering lands.
       expect(assigned).toEqual(['/idp/clients']);
+    });
+
+    it('does not take a token from ?token=, which every log on the way has', async () => {
+      await open('/register?token=qits-reg-abc');
+
+      expect(page().querySelector<HTMLInputElement>('input[autocomplete="off"]')?.value).toBe('');
     });
 
     it('leaves the address alone when no token rides on it', async () => {
@@ -368,7 +372,7 @@ describe('RegisterPage', () => {
       const DEVICE = { name: 'pixel-8', joinedAt: '2026-08-14T06:00:00Z' };
 
       async function start(label: string, device: object): Promise<void> {
-        await open(`/register?token=${TOKEN}`);
+        await open(`/register#token=${TOKEN}`);
         await type('input[autocomplete="username webauthn"]', 'alice');
         await press(label);
         const asked = http.expectOne('/idp/api/auth/register-device');
@@ -445,7 +449,7 @@ describe('RegisterPage', () => {
       });
 
       it('registers nobody when the device cannot be read', async () => {
-        await open(`/register?token=${TOKEN}`);
+        await open(`/register#token=${TOKEN}`);
         await type('input[autocomplete="username webauthn"]', 'alice');
         await press('without a passkey');
         http

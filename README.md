@@ -5,7 +5,7 @@ qits-platform-idp itself at `/idp/` through Quinoa.
 
 - **`/idp/login`** — where a person signs in, with a passkey or a password.
 - **`/idp/register`** — where a person spends a register token to make an account. A link carries the
-  token as `#token=…`, which no server sees (qits-5480); `?token=…` is qits-onboarding's.
+  token as `#token=…`, which no server sees (qits-5480).
 - **`/idp/connect/cli`** — where a person confirms a CLI sign-in code.
 - **`/idp/clients`**, **`/idp/users`**, **`/idp/devices`** — the administrative pages.
 

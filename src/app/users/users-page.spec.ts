@@ -37,7 +37,7 @@ describe('UsersPage', () => {
     ...OPEN,
     id: '11111111-0000-4000-8000-000000000002',
     state: 'USED',
-    mintedByName: 'dev-qits-onboarding',
+    mintedByName: 'dev-qits-bootstrap',
     consumedAt: '2026-12-27T10:00:00Z',
     createdUsername: 'bob',
   };
@@ -203,7 +203,7 @@ describe('UsersPage', () => {
     expect(rows[0].textContent).toContain('alice');
     expect(rows[0].querySelector('button')).not.toBeNull();
     expect(rows[1].textContent).toContain('Used');
-    expect(rows[1].textContent).toContain('dev-qits-onboarding');
+    expect(rows[1].textContent).toContain('dev-qits-bootstrap');
     expect(rows[1].textContent).toContain('bob');
     expect(rows[1].querySelector('button')).toBeNull();
   });
