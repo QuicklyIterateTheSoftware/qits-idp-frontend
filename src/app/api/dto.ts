@@ -229,6 +229,13 @@ export interface Invitation {
   readonly revokedByName: string | null;
 }
 
+/** One CLI binary and its SHA-256 hash, as the idp reports it on a minted invitation (qits-6004). */
+export interface CliDownload {
+  readonly platform: string;
+  readonly version: string;
+  readonly sha256: string;
+}
+
 /**
  * A new invitation whose link also connects a device (qits-5480), as `POST /idp/api/register-tokens`
  * answers `connect`. The only answer that has the link: it is worth an admin account.
@@ -242,4 +249,6 @@ export interface NewInvitation {
   readonly publicUrl?: string;
   /** Whether `publicUrl` answered already. */
   readonly publicOpen: boolean;
+  /** Newest CLI binaries and their SHA-256 hashes, when available. */
+  readonly cliDownloads?: readonly CliDownload[];
 }

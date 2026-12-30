@@ -12,7 +12,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Badge, type BadgeTone } from '../ui/badge';
 import { Button } from '../ui/button';
 import { AdminApi, readFailure } from '../api/admin-api';
-import type { Invitation, NewInvitation, User } from '../api/dto';
+import type { CliDownload, Invitation, NewInvitation, User } from '../api/dto';
 import { AUTH_BROWSER } from '../auth/browser';
 import { Empty } from '../ui/empty';
 
@@ -81,6 +81,28 @@ const STATES: Record<Invitation['state'], { label: string; tone: BadgeTone }> = 
       background: #f9fafb;
       border: 1px solid #d1d5db;
       border-radius: 6px;
+      overflow-wrap: anywhere;
+      user-select: all;
+    }
+
+    .cli-hashes {
+      margin: 0.6rem 0 0.8rem;
+    }
+
+    .cli-hashes ul {
+      margin: 0.3rem 0 0;
+      padding-left: 1.2rem;
+    }
+
+    .cli-hashes li {
+      margin: 0.25rem 0;
+      font-size: 0.85rem;
+    }
+
+    .cli-hashes code {
+      display: inline-block;
+      margin-left: 0.4rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       overflow-wrap: anywhere;
       user-select: all;
     }
@@ -193,8 +215,8 @@ const STATES: Record<Invitation['state'], { label: string; tone: BadgeTone }> = 
       <h2>Invite a person</h2>
       @if (invited(); as link) {
         <p class="warn" role="note">
-          Whoever opens this link first can connect a device and become an admin here. Send it to one
-          person only, and privately. It is shown only this once.
+          Whoever opens this link first can connect a device and become an admin here. Send it to
+          one person only, and privately. It is shown only this once.
         </p>
         <p class="link" data-testid="invitation-link">{{ link.url }}</p>
         <p class="lede">
@@ -207,6 +229,21 @@ const STATES: Record<Invitation['state'], { label: string; tone: BadgeTone }> = 
             somebody outside, revoke it and try again later.
           </p>
         }
+        @if (link.cliDownloads.length > 0) {
+          <div class="cli-hashes" data-testid="cli-downloads">
+            <p class="lede">
+              CLI download SHA-256 (to verify the binary downloaded from the link):
+            </p>
+            <ul>
+              @for (cli of link.cliDownloads; track cli.platform) {
+                <li>
+                  <span>{{ cli.platform }} ({{ cli.version }})</span>
+                  <code>{{ cli.sha256 }}</code>
+                </li>
+              }
+            </ul>
+          </div>
+        }
         <div class="question">
           <app-button size="sm" (pressed)="copy(link.url)">Copy the link</app-button>
           <app-button variant="secondary" size="sm" (pressed)="invited.set(null)">Done</app-button>
@@ -214,8 +251,8 @@ const STATES: Record<Invitation['state'], { label: string; tone: BadgeTone }> = 
         </div>
       } @else {
         <p class="lede">
-          Makes a link for one new person. It connects their first device to the private network, and
-          with it they make their account.
+          Makes a link for one new person. It connects their first device to the private network,
+          and with it they make their account.
         </p>
         <app-button [busy]="inviting()" [disabled]="inviting()" (pressed)="invite()">
           Invite a person
@@ -229,8 +266,8 @@ const STATES: Record<Invitation['state'], { label: string; tone: BadgeTone }> = 
     <section class="invitations">
       <h2>Invitations</h2>
       <p class="lede">
-        Whoever holds an open one for a new person can register, once, and is then an admin. One for a
-        device connects one more device of that user. Revoke those that nobody needs any more.
+        Whoever holds an open one for a new person can register, once, and is then an admin. One for
+        a device connects one more device of that user. Revoke those that nobody needs any more.
       </p>
 
       @if (invitationsFailure()) {
@@ -342,6 +379,7 @@ export class UsersPage {
     readonly url: string;
     readonly isPublic: boolean;
     readonly expiresAt: string;
+    readonly cliDownloads: readonly CliDownload[];
   } | null>(null);
   protected readonly inviting = signal(false);
   protected readonly inviteFailure = signal<string | null>(null);
@@ -358,7 +396,8 @@ export class UsersPage {
 
   /** Who a token is for, and the device that used it. */
   protected purpose({ purpose, username, deviceName }: Invitation): string {
-    const who = purpose === 'DEVICE' ? `A device of ${username ?? 'a deleted user'}` : 'A new person';
+    const who =
+      purpose === 'DEVICE' ? `A device of ${username ?? 'a deleted user'}` : 'A new person';
     return deviceName ? `${who} (${deviceName})` : who;
   }
 
@@ -432,8 +471,9 @@ export class UsersPage {
 }
 
 /** The link to hand over: the public one once it answers, else the one on the private network. */
-function linkOf({ publicUrl, publicOpen, privateUrl, expiresAt }: NewInvitation) {
+function linkOf({ publicUrl, publicOpen, privateUrl, expiresAt, cliDownloads }: NewInvitation) {
+  const downloads = cliDownloads ?? [];
   return publicUrl && publicOpen
-    ? { url: publicUrl, isPublic: true, expiresAt }
-    : { url: privateUrl, isPublic: false, expiresAt };
+    ? { url: publicUrl, isPublic: true, expiresAt, cliDownloads: downloads }
+    : { url: privateUrl, isPublic: false, expiresAt, cliDownloads: downloads };
 }

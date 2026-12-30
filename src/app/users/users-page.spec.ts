@@ -143,6 +143,23 @@ describe('UsersPage', () => {
 
     expect(shownLink(page)).toBe(LINKS.privateUrl);
     expect(page.querySelector('.invite [role=alert]')?.textContent).toContain('private network');
+    expect(page.querySelector('[data-testid="cli-downloads"]')).toBeNull();
+  });
+
+  it('shows the CLI download SHA-256 hashes when the idp returns them', async () => {
+    const sha256 = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+    const { fixture, page } = await invite({
+      ...LINKS,
+      cliDownloads: [{ platform: 'linux-amd64', version: '2026.1230.120000', sha256 }],
+    });
+
+    const hashes = page.querySelector('[data-testid="cli-downloads"]')?.textContent;
+    expect(hashes).toContain('linux-amd64');
+    expect(hashes).toContain('2026.1230.120000');
+    expect(hashes).toContain(sha256);
+
+    await press(fixture, 'Done');
+    expect(page.querySelector('[data-testid="cli-downloads"]')).toBeNull();
   });
 
   it('says when nobody could be invited', async () => {
