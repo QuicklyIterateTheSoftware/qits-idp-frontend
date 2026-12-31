@@ -22,12 +22,17 @@ import { RouterLink } from '@angular/router';
   template: `
     <h1>No such page here</h1>
     <p>
-      This is the identity provider. It has a sign-in page, a registration page, a list of clients
-      and a list of users — and nothing else.
+      This is the identity provider. It has a sign-in page, a registration page and a CLI sign-in
+      page — and nothing else.
     </p>
-    <p><a routerLink="/clients">Back to the clients</a></p>
+    <p><a routerLink="/login">Sign in</a></p>
   `,
   styles: `
+    :host {
+      display: block;
+      padding: 24px;
+      box-sizing: border-box;
+    }
     h1 {
       font-size: 1.25rem;
       margin: 0 0 0.5rem;

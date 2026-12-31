@@ -1,33 +1,25 @@
-# qits-idp-platform-frontend
+# qits-idp-frontend
 
-The identity provider's frontend: three public pages and three administrative ones. Served by
-qits-platform-idp itself at `/idp/` through Quinoa.
+The identity provider's standalone authentication frontend: three public pages served by
+`qits-idp-goservice` at `/idp/`.
 
 - **`/idp/login`** — where a person signs in, with a passkey or a password.
 - **`/idp/register`** — where a person spends a register token to make an account. A link carries the
   token as `#token=…`, which no server sees (qits-5480).
-- **`/idp/connect/cli`** — where a person confirms a CLI sign-in code.
-- **`/idp/clients`**, **`/idp/users`**, **`/idp/devices`** — the administrative pages.
+- **`/idp/connect/cli`** — where a person copies a CLI sign-in code at the end of `qits login`.
 
-**No page draws navigation of its own** (qits-2481). The public pages show nothing but themselves.
-The administrative pages are shown only inside the landing app, in an iframe in its main slot,
-and the landing app's sidebar is their navigation. They sit in `AdminFrame`, which gives them
-padding and nothing else.
+Administrative views (`/idp/clients`, `/idp/users`, `/idp/devices`) live natively in
+`qits-landing-app` rather than here (qits-6073).
 
-**Every page loads lazily, and this is the platform's first SPA to do that.** The split above is
-the reason. Someone at `/idp/login` is by definition not yet allowed to see a client roster, so
-shipping the admin pages in the bundle that draws the sign-in form makes the most public page on
-the platform pay for code it can never use — and the reverse, an operator downloading a sign-in
-form to reach `/idp/clients`, is no better.
+**No page draws navigation of its own** (qits-2481). Every page renders outside the platform chrome
+and shows nothing but itself.
 
-**Every page reads its real API.** `login` and `register` talk to `/idp/api/auth/*`. The
-administrative pages read with the session cookie (qits-2531): `users` lists `GET /idp/api/users`,
-and below it the invitations of `GET /idp/api/register-tokens`, where an open one can be revoked. "Invite a person" makes an invitation whose link also connects a device
-(qits-5480), and shows that link once: it is worth an admin account;
-`clients` lists `GET /idp/api/service-clients` — one row per service's `idp:client`, never a secret
-— and `devices` lists the account's own credentials. `users` and `clients` need an account with
-`qits:admin`; any other session is told so. The CLI reads the same APIs: `qits users list` and
-`qits service-clients list`.
+**Every page loads lazily.** Each route is its own lazy chunk so a visitor at `/idp/login` downloads
+only the sign-in flow.
+
+**`login` and `register` talk to `/idp/api/auth/*`.** `connect/cli` makes no network requests at
+all: it reads the PKCE code from its query string, strips it from the address bar, and lets the
+person copy it.
 
 **Passkeys need a secure context, and one real address does not have one.** `localhost` and
 loopback count as secure over plain http, so the ordinary `http://localhost:8080` route runs the
@@ -48,14 +40,8 @@ one device, and a stranger may have used the link first. So `/idp/register` name
 it joined, and asks whether it is the person's. Only "yes" sends `keepDevice: true`; after anything
 else the idp disconnects the device.
 
-**Commissioned clients are not listed.** A commission is a short-lived credential a service makes
-for one context, such as a CI run. `GET /idp/api/clients` shows a service only its own, over its
-own Basic pair, and there is no listing across owners.
-
-**Bare `/idp/` redirects to `/idp/clients`, and that line is still provisional.** The front door
-should land on whatever the visitor is — a sign-in form when nobody is, an administrative home when
-someone is. No edge sits in front of this SPA any more, so nothing sends an anonymous navigation to
-`/idp/login` before this route table is read: the answer is now this SPA's to give.
+**Bare `/idp/` redirects to `/idp/login`.** Unknown paths under `/idp/` render `NotFound` with a
+link back to `/idp/login`.
 
 Note what is _not_ under this SPA even though it shares the segment: this service's protocol surface
 sits at `/idp/token`, `/idp/jwks` and `/idp/.well-known/openid-configuration`, beside these pages
@@ -64,15 +50,9 @@ application.
 
 ## How it is served
 
-qits-idp-platform-service carries this repository as a git submodule at `service/src/main/webui` —
-Quinoa's `web-ui-dir` — and builds it during `mvn package`, serving the bundle at `/idp/`. The
-segment is spelled here as `baseHref` in `angular.json` and there as
-`quarkus.quinoa.ui-root-path`; the two move together. This repository ships no container image of
-its own.
-
-That mount is the arrangement this repo is built for, and it does not exist yet: the service
-declares no Quinoa and carries no webui submodule at the time of writing. Nothing here waits on it —
-this tree builds, lints and tests on its own.
+`qits-idp-goservice` carries this repository as its `webui` git submodule, builds it, and serves
+the bundle at `/idp/`. The segment is spelled here as `baseHref` in `angular.json`. This repository
+ships no container image of its own.
 
 Note the known wart, which is every client's alike: bare `/idp` (no trailing slash) is a 404.
 `/idp/` works.
@@ -101,9 +81,9 @@ browser is on, or the authenticator refuses before any request is made.
 npm run lint && npm test && npm run build
 ```
 
-The same three, in the same order, are what `.config/qits/ci-event-release-request.yml` runs — once
-per release request, on the folded `release/<id>` branch, with its verdict gating the release.
-Nothing builds on a push any more.
+The same three, in the same order, are what `.config/qits/release.yml` (`spa-frontend` archetype)
+runs — once per release request, on the folded `release/<id>` branch, with its verdict gating the
+release. Nothing builds on a push any more.
 Note what that pipeline installs from: the npm proxy behind it is qits-platform-mirror, and the
 `@qits` scope comes from qits-artifacts — so a run here cannot be green while either service is
 down. Their deploys are taken alone, with the CI queue empty.
@@ -119,9 +99,8 @@ environment.
 ng build
 ```
 
-The bundle lands in `dist/qits-platform-spa-idp/browser`, which is the path
-`quarkus.quinoa.build-dir` names on the service side. Four lazy chunks come out beside the initial
-one, one per page — that is the routing above, visible in the output.
+The bundle lands in `dist/qits-platform-spa-idp/browser`. Three lazy chunks come out beside the
+initial one, one per auth page — that is the routing above, visible in the output.
 
 ## Running unit tests
 

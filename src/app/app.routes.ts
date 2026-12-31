@@ -1,25 +1,18 @@
 import type { Routes } from '@angular/router';
-import { AdminFrame } from './admin/admin-frame';
 import { NotFound } from './not-found/not-found';
 
 /**
- * Six pages: three public ones, three administrative ones.
+ * Three standalone auth pages: `login`, `register`, and `connect/cli`.
  *
- * **`login`, `register` and `connect/cli` are the public pages.** A person arrives at them before
- * they are signed in, so they show nothing but themselves.
+ * A person arrives at them before they are signed in (or at the end of a CLI login), so they draw
+ * no platform navigation and show nothing but themselves. Administrative views (`/idp/clients`,
+ * `/idp/users`, `/idp/devices`) live natively in `qits-landing-app` (qits-6073).
  *
- * **`clients`, `users` and `devices` are the administrative pages, and they have no navigation of
- * their own** (qits-2481). The landing app is their only consumer: it shows each one in an iframe in
- * its main slot and lists them in its own sidebar. A second sidebar inside that frame would be
- * navigation twice. `AdminFrame` gives them only page padding.
- *
- * **Every page loads lazily.** A visitor at `/idp/login` does not pay for the admin pages, and an
- * operator on `/idp/devices` does not download a sign-in form.
- *
- * **The `'' → clients` redirect is provisional.** No edge sits in front of this SPA any more, so
- * nothing sends an anonymous navigation to `/idp/login` before this table is read (README).
+ * **Every page loads lazily.** Each route is its own chunk so a visitor at `/idp/login` downloads
+ * only the sign-in flow.
  */
 export const routes: Routes = [
+  { path: '', pathMatch: 'full', redirectTo: 'login' },
   {
     path: 'login',
     loadComponent: () => import('./login/login-page').then((m) => m.LoginPage),
@@ -32,24 +25,5 @@ export const routes: Routes = [
     path: 'connect/cli',
     loadComponent: () => import('./connect/cli-page').then((m) => m.CliPage),
   },
-  {
-    path: '',
-    component: AdminFrame,
-    children: [
-      { path: '', pathMatch: 'full', redirectTo: 'clients' },
-      {
-        path: 'clients',
-        loadComponent: () => import('./clients/clients-page').then((m) => m.ClientsPage),
-      },
-      {
-        path: 'users',
-        loadComponent: () => import('./users/users-page').then((m) => m.UsersPage),
-      },
-      {
-        path: 'devices',
-        loadComponent: () => import('./devices/devices-page').then((m) => m.DevicesPage),
-      },
-      { path: '**', component: NotFound },
-    ],
-  },
+  { path: '**', component: NotFound },
 ];

@@ -2,15 +2,15 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideLocationMocks } from '@angular/common/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { App } from './app';
 import { routes } from './app.routes';
 
 /**
- * The route table's one rule: no page draws navigation of its own (qits-2481). The admin pages sit
- * in `AdminFrame`, which has no links; the public pages sit outside it. The landing app owns the
- * navigation between the admin pages.
+ * The route table's one rule: no page draws navigation of its own (qits-2481). This SPA serves only
+ * the standalone auth screens (`login`, `register`, `connect/cli`) and `NotFound`; administrative
+ * pages live natively in `qits-landing-app` (qits-6073).
  */
 describe('App', () => {
   let http: HttpTestingController;
@@ -37,41 +37,16 @@ describe('App', () => {
     expect(shell.querySelector('nav')).toBeNull();
   });
 
-  it('sends the base path to the clients, with no navigation', async () => {
+  it('redirects the base path to /login with no chrome', async () => {
     const harness = await RouterTestingHarness.create('/');
-    const layout = harness.routeNativeElement as HTMLElement;
+    const page = harness.routeNativeElement as HTMLElement;
+    const shell = harness.fixture.nativeElement as HTMLElement;
 
-    expect(layout.tagName.toLowerCase()).toBe('app-admin-frame');
-    expect(layout.querySelector('nav')).toBeNull();
-    expect(layout.querySelector('main app-clients-page')).not.toBeNull();
-    http.expectOne('/idp/api/service-clients').flush([]);
-    http.verify();
-  });
-
-  it('routes /users to the users page, with no navigation', async () => {
-    const harness = await RouterTestingHarness.create('/users');
-    const layout = harness.routeNativeElement as HTMLElement;
-
-    expect(layout.tagName.toLowerCase()).toBe('app-admin-frame');
-    expect(layout.querySelector('nav')).toBeNull();
-    expect(layout.querySelector('main app-users-page')).not.toBeNull();
-    http.expectOne('/idp/api/users').flush([]);
-    http.expectOne('/idp/api/register-tokens').flush([]);
-    http.verify();
-  });
-
-  it('routes /devices to the devices page, with no navigation', async () => {
-    const harness = await RouterTestingHarness.create('/devices');
-    const layout = harness.routeNativeElement as HTMLElement;
-
-    expect(layout.tagName.toLowerCase()).toBe('app-admin-frame');
-    expect(layout.querySelector('nav')).toBeNull();
-    expect(layout.querySelector('main app-devices-page')).not.toBeNull();
-    // The page reads all three of its own listings on arrival; answering them here keeps `verify`
-    // honest.
-    http.expectOne('/idp/api/devices').flush([]);
-    http.expectOne('/idp/api/remembered-devices').flush([]);
-    http.expectOne('/idp/api/passkeys').flush([]);
+    expect(TestBed.inject(Router).url).toBe('/login');
+    expect(page.tagName.toLowerCase()).toBe('app-login-page');
+    expect(shell.querySelector('app-admin-frame')).toBeNull();
+    expect(shell.querySelector('nav')).toBeNull();
+    http.expectOne('/idp/api/auth/resume').flush(null, { status: 401, statusText: 'Unauthorized' });
     http.verify();
   });
 
@@ -111,13 +86,20 @@ describe('App', () => {
     http.verify();
   });
 
-  it('draws an unknown URL under /idp/ as a page, with no navigation', async () => {
-    const harness = await RouterTestingHarness.create('/nothing-here');
-    const layout = harness.routeNativeElement as HTMLElement;
+  it.each(['/nothing-here', '/clients', '/users', '/devices'])(
+    'draws %s directly as NotFound with no admin frame and a link to /login',
+    async (path) => {
+      const harness = await RouterTestingHarness.create(path);
+      const page = harness.routeNativeElement as HTMLElement;
+      const shell = harness.fixture.nativeElement as HTMLElement;
 
-    expect(layout.tagName.toLowerCase()).toBe('app-admin-frame');
-    expect(layout.querySelector('nav')).toBeNull();
-    expect(layout.querySelector('main app-not-found')).not.toBeNull();
-    http.verify();
-  });
+      expect(page.tagName.toLowerCase()).toBe('app-not-found');
+      expect(shell.querySelector('app-admin-frame')).toBeNull();
+      expect(shell.querySelector('nav')).toBeNull();
+      const link = page.querySelector('a');
+      expect(link?.getAttribute('href')).toBe('/login');
+      expect(link?.textContent?.trim()).toBe('Sign in');
+      http.verify();
+    },
+  );
 });
