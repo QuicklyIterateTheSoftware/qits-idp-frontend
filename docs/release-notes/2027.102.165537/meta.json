@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "repository": "qits-idp-frontend",
+  "projectSlug": "qits",
+  "version": "2027.102.165537",
+  "tag": "2027.102.165537",
+  "previousTag": "2027.102.155610",
+  "foldSha": "d5d401b683f26e680aae77e9fb4524893fecad25",
+  "releaseRequest": {
+    "id": "01a2d74f-5d8c-7056-b906-c0395daab6cd",
+    "qualifiedId": "qidpf-rr-71",
+    "url": "https://qits.wohlben.eu/releases/requests/qidpf-rr-71"
+  },
+  "sourceBranches": [],
+  "tickets": [],
+  "reports": [
+    "changed-coverage.json",
+    "sizes.json",
+    "tests.json"
+  ]
+}

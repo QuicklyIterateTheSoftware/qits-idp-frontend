@@ -1,0 +1,112 @@
+{
+  "producer": "angular-esbuild",
+  "totals": {
+    "rawBytes": 273882,
+    "compressedBytes": 90054
+  },
+  "categories": [
+    {
+      "category": "initial",
+      "rawBytes": 247489,
+      "compressedBytes": 79647,
+      "count": 2
+    },
+    {
+      "category": "lazy",
+      "rawBytes": 26393,
+      "compressedBytes": 10407,
+      "count": 5
+    }
+  ],
+  "entries": [
+    {
+      "name": "main.js",
+      "category": "initial",
+      "rawBytes": 247301,
+      "compressedBytes": 79472
+    },
+    {
+      "name": "register-page.js",
+      "category": "lazy",
+      "rawBytes": 9929,
+      "compressedBytes": 3608
+    },
+    {
+      "name": "login-page.js",
+      "category": "lazy",
+      "rawBytes": 6638,
+      "compressedBytes": 2554
+    },
+    {
+      "name": "cli-page.js",
+      "category": "lazy",
+      "rawBytes": 3810,
+      "compressedBytes": 1657
+    },
+    {
+      "name": "styles.css",
+      "category": "initial",
+      "rawBytes": 188,
+      "compressedBytes": 175
+    }
+  ],
+  "baseline": {
+    "version": "2027.102.155610",
+    "sha": "c1a00535e7ebc5c5cabacd8c925bbba47d02ea90",
+    "producer": "angular-esbuild",
+    "totals": {
+      "rawBytes": 273882,
+      "compressedBytes": 90054
+    },
+    "categories": [
+      {
+        "category": "initial",
+        "rawBytes": 247489,
+        "compressedBytes": 79647,
+        "count": 2
+      },
+      {
+        "category": "lazy",
+        "rawBytes": 26393,
+        "compressedBytes": 10407,
+        "count": 5
+      }
+    ],
+    "entries": [
+      {
+        "name": "main.js",
+        "category": "initial",
+        "rawBytes": 247301,
+        "compressedBytes": 79472
+      },
+      {
+        "name": "register-page.js",
+        "category": "lazy",
+        "rawBytes": 9929,
+        "compressedBytes": 3608
+      },
+      {
+        "name": "login-page.js",
+        "category": "lazy",
+        "rawBytes": 6638,
+        "compressedBytes": 2554
+      },
+      {
+        "name": "cli-page.js",
+        "category": "lazy",
+        "rawBytes": 3810,
+        "compressedBytes": 1657
+      },
+      {
+        "name": "styles.css",
+        "category": "initial",
+        "rawBytes": 188,
+        "compressedBytes": 175
+      }
+    ]
+  },
+  "delta": {
+    "rawBytes": 0,
+    "compressedBytes": 0
+  }
+}
