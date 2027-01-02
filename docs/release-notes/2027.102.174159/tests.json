@@ -1,0 +1,29 @@
+{
+  "tests": 94,
+  "failed": 0,
+  "skipped": 0,
+  "durationMs": 2975,
+  "warnings": 0,
+  "lines": 348,
+  "covered": 336,
+  "coveragePercent": 96.55,
+  "measuredFiles": 15,
+  "baseline": {
+    "version": "2027.102.165537",
+    "sha": "d5d401b683f26e680aae77e9fb4524893fecad25",
+    "tests": 94,
+    "failed": 0,
+    "skipped": 0,
+    "durationMs": 4080,
+    "lines": 348,
+    "covered": 336,
+    "coveragePercent": 96.55,
+    "testsDelta": 0,
+    "failedDelta": 0,
+    "skippedDelta": 0,
+    "durationMsDelta": -1105,
+    "linesDelta": 0,
+    "coveredDelta": 0,
+    "coveragePercentDelta": 0
+  }
+}
